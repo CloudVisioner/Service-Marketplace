@@ -53,4 +53,9 @@ const OrderSchema = new Schema(
 	{ timestamps: true, collection: 'orders' },
 );
 
+// One quote can become only one order (backstop against a double accept).
+OrderSchema.index({ orderQuoteId: 1 }, { unique: true });
+OrderSchema.index({ orderBuyerOrgId: 1, createdAt: -1 });
+OrderSchema.index({ orderProviderOrgId: 1, createdAt: -1 });
+
 export default OrderSchema;

@@ -128,6 +128,8 @@ async function main() {
 		[1, 'Seed job: mobile landing page (done)', 'COMPLETED', 'IT_AND_SOFTWARE', 'WEB_APP_DEVELOPMENT', '$2,000 - $3,000', -5],
 		[0, 'Seed job: social campaign (closed)', 'CLOSED', 'MARKETING_AND_SALES', 'DIGITAL_MARKETING', '$1,000 - $2,000', -20],
 		[1, 'Seed job: translation, cancelled', 'CANCELLED', 'BUSINESS_SERVICES', 'ADMIN_AND_VIRTUAL_SUPPORT', '$500 - $1,000', 10],
+		[0, 'Seed job: video intro (work started)', 'ACTIVE', 'DESIGN_AND_CREATIVE', 'MOTION_AND_VIDEO', '$1,000 - $2,000', 25],
+		[1, 'Seed job: data cleanup (delivered)', 'ACTIVE', 'IT_AND_SOFTWARE', 'DATA_AND_AI', '$1,000 - $2,000', 12],
 	];
 	const jobs: Record<string, any> = {};
 	for (const [b, title, status, cat, sub, budget, days] of jobDefs) {
@@ -190,6 +192,8 @@ async function main() {
 	await quote('Seed job: contract review (in work)', 2, 'REJECTED', 1100, 30, 'Not chosen.');
 	const doneQuote = await quote('Seed job: mobile landing page (done)', 0, 'ACCEPTED', 2500, -5, 'Landing page in 2 weeks.');
 	const closedQuote = await quote('Seed job: social campaign (closed)', 3, 'ACCEPTED', 1800, -20, 'Four weeks of posts.');
+	const startedQuote = await quote('Seed job: video intro (work started)', 2, 'ACCEPTED', 1600, 30, 'Thirty second intro video.');
+	const deliveredQuote = await quote('Seed job: data cleanup (delivered)', 1, 'ACCEPTED', 1300, 30, 'Clean and de-duplicate the data.');
 
 	// ---- orders for the accepted quotes ----
 	async function order(q: any, buyerIdx: number, status: string) {
@@ -211,6 +215,8 @@ async function main() {
 	await order(accepted, 1, 'NEW');
 	await order(doneQuote, 1, 'COMPLETED');
 	await order(closedQuote, 0, 'COMPLETED');
+	await order(startedQuote, 0, 'IN_PROGRESS');
+	await order(deliveredQuote, 1, 'DELIVERED');
 
 	// ---- keep the counters of the jobs in step with the quotes ----
 	for (const reqId of Object.values(jobs)) {

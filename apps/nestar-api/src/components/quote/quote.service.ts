@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model, ObjectId } from 'mongoose';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { Connection, Model, ObjectId } from 'mongoose';
 import { Quote } from '../../libs/dto/quote/quote';
 import { QuoteInput } from '../../libs/dto/quote/quote.input';
 import { QuoteStatus } from '../../libs/enums/quote.enum';
@@ -14,7 +14,7 @@ import { Order } from '../../libs/dto/order/order';
 import { AcceptQuoteResponse } from '../../libs/dto/quote/accept-quote-response';
 import { ServiceRequest } from '../../libs/dto/service-request/service-request';
 import { UserRole } from '../../libs/enums/user.enum';
-import { jobVisibilityFilter, loadViewer, quoteVisibilityFilter } from '../service-request/service-request-access';
+import { jobVisibilityFilter, loadViewer, quoteVisibilityFilter, Viewer } from '../service-request/service-request-access';
 
 @Injectable()
 export class QuoteService {
@@ -24,6 +24,7 @@ export class QuoteService {
 		@InjectModel('Organization') private organizationModel: Model<any>,
 		@InjectModel('User') private userModel: Model<any>,
 		@InjectModel('Order') private orderModel: Model<Order>,
+		@InjectConnection() private connection: Connection,
 		private notificationService: NotificationService,
 	) {}
 
@@ -118,113 +119,114 @@ export class QuoteService {
 		}
 	}
 
+	/**
+	 * Buyer accepts a quote. In ONE transaction: the job goes OPEN -> ACTIVE, the quote becomes ACCEPTED, the other
+	 * PENDING quotes become REJECTED and the order is created. Each step claims its record with a filter on the old
+	 * status, so accepting twice, or two quotes at the same time, creates only one order (the second one fails).
+	 * A quote on a job that is not in the buyer's organization answers "not found".
+	 */
 	public async acceptQuote(quoteId: ObjectId, buyerId: ObjectId): Promise<AcceptQuoteResponse> {
 		const quoteIdObj = shapeIntoMongoObjectId(quoteId);
+		const viewer = await loadViewer(this.userModel, buyerId);
+		const quote = await this.findQuoteOnBuyerJob(viewer, quoteIdObj);
+		const buyerOrgId = viewer.orgId;
 
-		// Get quote
-		const quote = await this.quoteModel
-			.findOne({ _id: quoteIdObj })
-			.exec();
+		const result = await this.connection.transaction(async (session) => {
+			// 1. claim the job (only an OPEN job can accept a quote)
+			const job = await this.serviceRequestModel
+				.findOneAndUpdate(
+					{ _id: quote.quoteServiceReqId, reqBuyerOrgId: buyerOrgId, reqStatus: ServiceRequestStatus.OPEN },
+					{ reqStatus: ServiceRequestStatus.ACTIVE },
+					{ new: true, session },
+				)
+				.exec();
+			if (!job) {
+				const now: any = await this.serviceRequestModel.findById(quote.quoteServiceReqId).select('reqStatus').session(session).lean().exec();
+				throw new BadRequestException(
+					`Cannot accept quote. Service request is ${now?.reqStatus}. Only OPEN service requests can accept quotes.`,
+				);
+			}
 
-		if (!quote) {
-			throw new InternalServerErrorException(Message.NO_DATA_FOUND);
-		}
+			// 2. claim the quote (only a PENDING quote can be accepted)
+			const acceptedQuote = await this.quoteModel
+				.findOneAndUpdate(
+					{ _id: quoteIdObj, quoteStatus: QuoteStatus.PENDING },
+					{ quoteStatus: QuoteStatus.ACCEPTED },
+					{ new: true, session },
+				)
+				.exec();
+			if (!acceptedQuote) {
+				throw new BadRequestException('Quote is not in pending status');
+			}
 
-		// Verify buyer owns the service request
-		const serviceRequest = await this.serviceRequestModel.findById(quote.quoteServiceReqId).exec();
-		if (!serviceRequest || serviceRequest.reqCreatedByUserId.toString() !== buyerId.toString()) {
-			throw new BadRequestException('You can only accept quotes for your own service requests');
-		}
-
-		// Only OPEN service requests can accept quotes (lifecycle rule)
-		if (serviceRequest.reqStatus !== ServiceRequestStatus.OPEN) {
-			throw new BadRequestException(
-				`Cannot accept quote. Service request is ${serviceRequest.reqStatus}. Only OPEN service requests can accept quotes.`,
+			// 3. reject the other pending quotes of this job
+			await this.quoteModel.updateMany(
+				{ quoteServiceReqId: quote.quoteServiceReqId, _id: { $ne: quoteIdObj }, quoteStatus: QuoteStatus.PENDING },
+				{ quoteStatus: QuoteStatus.REJECTED },
+				{ session },
 			);
-		}
 
-		// Check if quote is still pending
-		if (quote.quoteStatus !== QuoteStatus.PENDING) {
-			throw new BadRequestException('Quote is not in pending status');
-		}
+			// 4. create the order (a unique index on orderQuoteId allows only one order per quote)
+			const [newOrder] = await this.orderModel.create(
+				[
+					{
+						orderBuyerOrgId: buyerOrgId,
+						orderProviderOrgId: quote.quoteProviderOrgId,
+						orderServiceReqId: quote.quoteServiceReqId,
+						orderQuoteId: quoteIdObj,
+						orderCreatedByUserId: buyerId,
+						orderStatus: OrderStatus.NEW,
+						orderAmount: quote.quoteAmount,
+					},
+				],
+				{ session },
+			);
 
-		// Update quote status to ACCEPTED
-		const acceptedQuote = await this.quoteModel
-			.findByIdAndUpdate(
-				quoteIdObj,
-				{ quoteStatus: QuoteStatus.ACCEPTED },
-				{ new: true },
-			)
-			.exec();
-
-		if (!acceptedQuote) {
-			throw new InternalServerErrorException(Message.UPDATE_FAILED);
-		}
-
-		// Reject all other quotes for this service request (lock other quotes)
-		await this.quoteModel.updateMany(
-			{
-				quoteServiceReqId: quote.quoteServiceReqId,
-				_id: { $ne: quoteIdObj },
-				quoteStatus: QuoteStatus.PENDING,
-			},
-			{ quoteStatus: QuoteStatus.REJECTED },
-		);
-
-		// Update service request status to ACTIVE (automatic transition when quote is accepted)
-		const updatedServiceRequest = await this.serviceRequestModel
-			.findByIdAndUpdate(
-				quote.quoteServiceReqId,
-				{ reqStatus: ServiceRequestStatus.ACTIVE },
-				{ new: true },
-			)
-			.exec();
-
-		if (!updatedServiceRequest) {
-			throw new InternalServerErrorException(Message.UPDATE_FAILED);
-		}
-
-		// Create new Order/Project linking buyer → accepted provider → accepted quote
-		const newOrder = await this.orderModel.create({
-			orderBuyerOrgId: serviceRequest.reqBuyerOrgId,
-			orderProviderOrgId: quote.quoteProviderOrgId,
-			orderServiceReqId: quote.quoteServiceReqId,
-			orderQuoteId: quoteIdObj,
-			orderCreatedByUserId: buyerId,
-			orderStatus: OrderStatus.NEW,
-			orderAmount: quote.quoteAmount,
+			return { quote: acceptedQuote, serviceRequest: job, order: newOrder };
 		});
 
-		// Create notification for provider - QUOTE_ACCEPTED
-		await this.notificationService.createNotification({
-			type: NotificationType.QUOTE_ACCEPTED,
-			message: `Your quote was accepted! Order #${newOrder._id.toString().slice(-6)}`,
-			relatedQuoteId: quoteIdObj,
-			senderUserId: buyerId,
-			receiverUserId: quote.quoteCreatedByUserId,
-		});
+		// Notification after the transaction (a failed notification must not undo the order)
+		try {
+			await this.notificationService.createNotification({
+				type: NotificationType.QUOTE_ACCEPTED,
+				message: `Your quote was accepted! Order #${result.order._id.toString().slice(-6)}`,
+				relatedQuoteId: quoteIdObj,
+				senderUserId: buyerId,
+				receiverUserId: quote.quoteCreatedByUserId,
+			});
+		} catch (err) {
+			console.log('Notification failed, QuoteService.acceptQuote:', err.message);
+		}
 
-		return {
-			quote: acceptedQuote,
-			serviceRequest: updatedServiceRequest,
-			order: newOrder,
-		};
+		return result as any;
+	}
+
+	/** Finds a quote whose job belongs to the buyer's organization. Anything else answers "not found". */
+	private async findQuoteOnBuyerJob(viewer: Viewer, quoteId: any): Promise<any> {
+		if (viewer.kind !== 'BUYER' || !viewer.orgId) throw new NotFoundException(Message.NO_DATA_FOUND);
+		const quote = await this.quoteModel.findById(quoteId).lean().exec();
+		if (!quote) throw new NotFoundException(Message.NO_DATA_FOUND);
+		const job = await this.serviceRequestModel
+			.findOne({ _id: quote.quoteServiceReqId, reqBuyerOrgId: viewer.orgId })
+			.select('_id')
+			.lean()
+			.exec();
+		if (!job) throw new NotFoundException(Message.NO_DATA_FOUND);
+		return quote;
+	}
+
+	/** Finds a quote that belongs to the provider's organization. Anything else answers "not found". */
+	private async findOwnQuote(viewer: Viewer, quoteId: any): Promise<any> {
+		if (viewer.kind !== 'PROVIDER' || !viewer.orgId) throw new NotFoundException(Message.NO_DATA_FOUND);
+		const quote = await this.quoteModel.findOne({ _id: quoteId, quoteProviderOrgId: viewer.orgId }).lean().exec();
+		if (!quote) throw new NotFoundException(Message.NO_DATA_FOUND);
+		return quote;
 	}
 
 	public async rejectQuote(quoteId: ObjectId, buyerId: ObjectId): Promise<Quote> {
 		const quoteIdObj = shapeIntoMongoObjectId(quoteId);
-
-		const quote = await this.quoteModel.findById(quoteIdObj).exec();
-
-		if (!quote) {
-			throw new InternalServerErrorException(Message.NO_DATA_FOUND);
-		}
-
-		// Verify buyer owns the service request
-		const serviceRequest = await this.serviceRequestModel.findById(quote.quoteServiceReqId).exec();
-		if (!serviceRequest || serviceRequest.reqCreatedByUserId.toString() !== buyerId.toString()) {
-			throw new BadRequestException('You can only reject quotes for your own service requests');
-		}
+		const viewer = await loadViewer(this.userModel, buyerId);
+		const quote = await this.findQuoteOnBuyerJob(viewer, quoteIdObj);
 
 		// Block rejecting ACCEPTED quotes - use cancelOrder() API instead
 		if (quote.quoteStatus === QuoteStatus.ACCEPTED) {
@@ -233,24 +235,14 @@ export class QuoteService {
 			);
 		}
 
-		// Only allow rejecting PENDING quotes
-		if (quote.quoteStatus !== QuoteStatus.PENDING) {
+		// Only PENDING quotes can be rejected. The filter on the old status makes it safe against double clicks.
+		const result = await this.quoteModel
+			.findOneAndUpdate({ _id: quoteIdObj, quoteStatus: QuoteStatus.PENDING }, { quoteStatus: QuoteStatus.REJECTED }, { new: true })
+			.exec();
+		if (!result) {
 			throw new BadRequestException(
 				`Cannot reject quote. Quote status is ${quote.quoteStatus}. Only PENDING quotes can be rejected.`,
 			);
-		}
-
-		// Update quote status to REJECTED
-		const result = await this.quoteModel
-			.findByIdAndUpdate(
-				quoteIdObj,
-				{ quoteStatus: QuoteStatus.REJECTED },
-				{ new: true },
-			)
-			.exec();
-
-		if (!result) {
-			throw new InternalServerErrorException(Message.UPDATE_FAILED);
 		}
 
 		// Note: QUOTE_REJECTED notification removed for MVP - only QUOTE_SENT and QUOTE_ACCEPTED
@@ -345,16 +337,9 @@ export class QuoteService {
 	public async updateQuote(quoteId: ObjectId, userId: ObjectId, input: any): Promise<Quote> {
 		const quoteIdObj = shapeIntoMongoObjectId(quoteId);
 
-		// Get quote
-		const quote = await this.quoteModel.findById(quoteIdObj).exec();
-		if (!quote) {
-			throw new BadRequestException('Quote not found.');
-		}
-
-		// Verify user is the creator of the quote
-		if (quote.quoteCreatedByUserId.toString() !== userId.toString()) {
-			throw new BadRequestException('You can only update quotes you created.');
-		}
+		// Only a provider of the quote's own organization. Another provider's quote answers "not found".
+		const viewer = await loadViewer(this.userModel, userId);
+		const quote = await this.findOwnQuote(viewer, quoteIdObj);
 
 		// Only allow updating PENDING quotes
 		if (quote.quoteStatus !== QuoteStatus.PENDING) {
@@ -378,12 +363,13 @@ export class QuoteService {
 			throw new BadRequestException('No fields provided to update.');
 		}
 
+		// The filter on PENDING stops an edit that arrives at the same time as an accept.
 		const result = await this.quoteModel
-			.findByIdAndUpdate(quoteIdObj, updateData, { new: true })
+			.findOneAndUpdate({ _id: quoteIdObj, quoteStatus: QuoteStatus.PENDING }, updateData, { new: true })
 			.exec();
 
 		if (!result) {
-			throw new InternalServerErrorException(Message.UPDATE_FAILED);
+			throw new BadRequestException('Cannot update quote. Only PENDING quotes can be updated.');
 		}
 
 		return result;
@@ -392,16 +378,9 @@ export class QuoteService {
 	public async deleteQuote(quoteId: ObjectId, userId: ObjectId): Promise<Quote> {
 		const quoteIdObj = shapeIntoMongoObjectId(quoteId);
 
-		// Get quote
-		const quote = await this.quoteModel.findById(quoteIdObj).exec();
-		if (!quote) {
-			throw new BadRequestException('Quote not found.');
-		}
-
-		// Verify user is the creator of the quote
-		if (quote.quoteCreatedByUserId.toString() !== userId.toString()) {
-			throw new BadRequestException('You can only delete quotes you created.');
-		}
+		// Only a provider of the quote's own organization. Another provider's quote answers "not found".
+		const viewer = await loadViewer(this.userModel, userId);
+		const quote = await this.findOwnQuote(viewer, quoteIdObj);
 
 		// Only allow deleting PENDING quotes
 		if (quote.quoteStatus !== QuoteStatus.PENDING) {
@@ -409,10 +388,10 @@ export class QuoteService {
 		}
 
 		// Delete the quote
-		const result = await this.quoteModel.findByIdAndDelete(quoteIdObj).exec();
+		const result = await this.quoteModel.findOneAndDelete({ _id: quoteIdObj, quoteStatus: QuoteStatus.PENDING }).exec();
 
 		if (!result) {
-			throw new InternalServerErrorException(Message.REMOVE_FAILED);
+			throw new BadRequestException('Cannot delete quote. Only PENDING quotes can be deleted.');
 		}
 
 		// Update service request quote count

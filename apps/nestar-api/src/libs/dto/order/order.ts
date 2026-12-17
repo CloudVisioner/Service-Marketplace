@@ -1,4 +1,5 @@
-import { Field, ObjectType } from '@nestjs/graphql';
+import { Field, InputType, Int, ObjectType } from '@nestjs/graphql';
+import { IsIn, IsNotEmpty, IsOptional, Max, Min } from 'class-validator';
 import mongoose from 'mongoose';
 import { OrderStatus } from '../../enums/order.enum';
 import { Organization } from '../organization/organization';
@@ -56,4 +57,38 @@ export class Order {
 
 	@Field(() => User, { nullable: true })
 	orderCreatedByUserData?: User;
+}
+
+@ObjectType()
+export class OrdersTotal {
+	@Field(() => Int, { nullable: true })
+	total: number;
+}
+
+@ObjectType()
+export class Orders {
+	@Field(() => [Order])
+	list: Order[];
+
+	@Field(() => [OrdersTotal], { nullable: true })
+	metaCounter: OrdersTotal[];
+}
+
+@InputType()
+export class OrderInquiry {
+	@IsNotEmpty()
+	@Min(1)
+	@Field(() => Int)
+	page: number;
+
+	@IsNotEmpty()
+	@Min(1)
+	@Max(100)
+	@Field(() => Int)
+	limit: number;
+
+	@IsOptional()
+	@IsIn(Object.values(OrderStatus))
+	@Field(() => OrderStatus, { nullable: true })
+	status?: OrderStatus;
 }

@@ -134,31 +134,16 @@ export class ServiceRequestService {
 			const requestIdObj = shapeIntoMongoObjectId(input._id);
 			const userIdObj = shapeIntoMongoObjectId(userId);
 
-			// Fetch the service request
-			const serviceRequest = await this.serviceRequestModel.findById(requestIdObj).exec();
+			// Only a BUYER, and only a job of their own organization. Another buyer's job answers "not found".
+			const viewer = await loadViewer(this.userModel, userIdObj);
+			if (viewer.kind !== 'BUYER' || !viewer.orgId) {
+				throw new NotFoundException(Message.NO_DATA_FOUND);
+			}
+			const serviceRequest = await this.serviceRequestModel
+				.findOne({ _id: requestIdObj, reqBuyerOrgId: viewer.orgId })
+				.exec();
 			if (!serviceRequest) {
-				throw new BadRequestException('Service request not found.');
-			}
-
-			// Verify user is a BUYER
-			const user = await this.userModel.findById(userIdObj).exec();
-			if (!user) {
-				throw new BadRequestException('User not found.');
-			}
-			if (user.userRole !== 'BUYER') {
-				throw new BadRequestException('Only BUYER users can update service requests.');
-			}
-
-			// Verify user owns the organization that owns this service request
-			const buyerOrgId = shapeIntoMongoObjectId(serviceRequest.reqBuyerOrgId);
-			const org = await this.organizationModel.findById(buyerOrgId).exec();
-			if (!org) {
-				throw new BadRequestException('Organization not found.');
-			}
-
-			const orgOwnerId = shapeIntoMongoObjectId(org.orgOwnerUserId);
-			if (!orgOwnerId.equals(userIdObj)) {
-				throw new BadRequestException('You can only update service requests from your own organization.');
+				throw new NotFoundException(Message.NO_DATA_FOUND);
 			}
 
 			// CRITICAL: Only allow editing when status is DRAFT or OPEN
@@ -243,7 +228,7 @@ export class ServiceRequestService {
 			return updatedRequest;
 		} catch (err) {
 			console.log('Error, ServiceRequestService.updateServiceRequest:', err.message);
-			if (err instanceof BadRequestException) throw err;
+			if (err instanceof BadRequestException || err instanceof NotFoundException) throw err;
 			throw new BadRequestException(Message.UPDATE_FAILED);
 		}
 	}
@@ -669,38 +654,29 @@ export class ServiceRequestService {
 	): Promise<ServiceRequest> {
 		const requestIdObj = shapeIntoMongoObjectId(requestId);
 
-		// Fetch the service request to check ownership
-		const serviceRequest = await this.serviceRequestModel.findById(requestIdObj).exec();
+		// A buyer may change only jobs of their own organization. Others answer "not found" (same as a missing job).
+		const viewer = await loadViewer(this.userModel, userId);
+		const serviceRequest = await this.serviceRequestModel
+			.findOne({ $and: [await jobVisibilityFilter(viewer, this.quoteModel), { _id: requestIdObj }] })
+			.exec();
 		if (!serviceRequest) {
-			throw new BadRequestException(Message.NO_DATA_FOUND);
+			throw new NotFoundException(Message.NO_DATA_FOUND);
 		}
 
 		const currentStatus = serviceRequest.reqStatus;
 
 		// Validate status transitions based on lifecycle
 		if (userRole === 'BUYER') {
-			// Get the organization that owns the service request
-			const buyerOrgId = shapeIntoMongoObjectId(serviceRequest.reqBuyerOrgId);
-			const org = await this.organizationModel.findById(buyerOrgId).exec();
-
-			if (!org) {
-				throw new BadRequestException('Organization not found.');
-			}
-
-			// Verify user owns the organization
-			const orgOwnerId = shapeIntoMongoObjectId(org.orgOwnerUserId);
-			const userIdObj = shapeIntoMongoObjectId(userId);
-			if (!orgOwnerId.equals(userIdObj)) {
-				throw new BadRequestException('You can only update service requests from your own organization.');
+			if (viewer.kind !== 'BUYER') {
+				throw new NotFoundException(Message.NO_DATA_FOUND);
 			}
 
 			// Enforce lifecycle transitions for BUYER
 			// Valid transitions:
 			// OPEN → ACTIVE (handled automatically when quote is accepted)
-			// ACTIVE → COMPLETED (work delivered)
+			// ACTIVE: driven by the order (completeOrder -> COMPLETED, cancelOrder -> CANCELLED), not by the buyer here
 			// COMPLETED → CLOSED (buyer marks as done/paid)
 			// OPEN → CANCELLED (buyer cancels before accepting quote)
-			// ACTIVE → CANCELLED (buyer cancels during work)
 
 			if (currentStatus === status) {
 				throw new BadRequestException(`Service request is already ${status}.`);
@@ -719,7 +695,7 @@ export class ServiceRequestService {
 			const allowedTransitions: Record<ServiceRequestStatus, ServiceRequestStatus[]> = {
 				[ServiceRequestStatus.DRAFT]: [ServiceRequestStatus.OPEN, ServiceRequestStatus.CANCELLED],
 				[ServiceRequestStatus.OPEN]: [ServiceRequestStatus.CANCELLED],
-				[ServiceRequestStatus.ACTIVE]: [ServiceRequestStatus.COMPLETED, ServiceRequestStatus.CANCELLED],
+				[ServiceRequestStatus.ACTIVE]: [], // an ACTIVE job has an order: finish or cancel it on the order (completeOrder / cancelOrder)
 				[ServiceRequestStatus.COMPLETED]: [ServiceRequestStatus.CLOSED],
 				[ServiceRequestStatus.CLOSED]: [], // No transitions allowed for buyer
 				[ServiceRequestStatus.CANCELLED]: [], // No transitions allowed

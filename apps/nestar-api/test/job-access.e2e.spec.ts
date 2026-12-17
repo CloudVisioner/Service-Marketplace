@@ -10,6 +10,7 @@ import * as request from 'supertest';
 import * as mongoose from 'mongoose';
 import * as bcrypt from 'bcryptjs';
 import { AppModule } from '../src/app.module';
+import { createValidationPipe } from '../src/validation-pipe';
 import { getMongoConfig } from '../src/database/mongo-config';
 import UserSchema from '../src/schemas/User.model';
 import OrganizationSchema from '../src/schemas/Organization.model';
@@ -113,6 +114,7 @@ beforeAll(async () => {
 
 	const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
 	app = moduleRef.createNestApplication();
+	app.useGlobalPipes(createValidationPipe()); // same input rules as main.ts
 	await app.init();
 
 	for (const nick of ['buyA', 'buyB', 'buyNoOrg', 'prov1', 'prov2', 'provNoOrg']) {
