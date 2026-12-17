@@ -1,10 +1,38 @@
 services:
+  # Local MongoDB, single-node replica set "rs0" (Atlas is a replica set too, so transactions work).
+  # Port is open only on this computer (127.0.0.1). Data stays in the named volume "mongo-data".
+  mongo:
+    container_name: b2b-mongo
+    image: mongo:8.0
+    restart: unless-stopped
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - monorepo-network
+    healthcheck:
+      # Starts the replica set the first time, then healthy only when this node is the primary.
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - "try { rs.status() } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }) }; quit(db.hello().isWritablePrimary ? 0 : 1)"
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 10s
+
   nestar-api:
     container_name: b2b-api
     restart: always
     image: node:25.4.0
     env_file:
       - .env
+    environment:
+      NODE_ENV: development
     ports:
       - "4001:3010"
     volumes:
@@ -13,7 +41,10 @@ services:
     working_dir: /usr/src/b2b
     networks:
       - monorepo-network
-    command: bash -c "rm -rf dist && npm install && npm run build nestar-api && npm run start:prod nestar-api"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    command: bash -c "rm -rf dist && npm install && npm run build nestar-api && npm run start:docker"
 
   b2b-batch:
     container_name: b2b-batch
@@ -21,6 +52,8 @@ services:
     image: node:25.4.0
     env_file:
       - .env
+    environment:
+      NODE_ENV: development
     ports:
       - "4002:3008"
     volumes:
@@ -29,8 +62,14 @@ services:
     working_dir: /usr/src/b2b
     networks:
       - monorepo-network
+    depends_on:
+      mongo:
+        condition: service_healthy
     command: bash -c "npm install && npm run build nestar-batch && npm run start:dev:batch"
 
 networks:
   monorepo-network:
     driver: bridge
+
+volumes:
+  mongo-data:
