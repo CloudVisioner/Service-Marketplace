@@ -9,6 +9,7 @@ import { ComponentsModule } from './components/components.module';
 import { DatabaseModule } from './database/database.module';
 import { T } from './libs/types/common';
 import { SocketModule } from './socket/socket.module';
+import { getGraphqlExposure } from './libs/security';
 
 @Module({
 	imports: [
@@ -18,7 +19,7 @@ import { SocketModule } from './socket/socket.module';
 		}),
 		GraphQLModule.forRoot({
 			driver: ApolloDriver,
-			playground: true,
+			...getGraphqlExposure(), // playground + introspection: off in production
 			uploads: false, // for receiving images, multipart/form-data is ON.
 			autoSchemaFile: true,
 			csrfPrevention: false, // Required for multipart/form-data file uploads via graphql-upload

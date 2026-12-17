@@ -1,4 +1,5 @@
-import { Mutation, Resolver, Query, Args } from '@nestjs/graphql';
+import { Mutation, Resolver, Query, Args, Context } from '@nestjs/graphql';
+import { limitedLogin } from '../../libs/security';
 import { UserService } from './user.service';
 import { BadRequestException, InternalServerErrorException, UseGuards } from '@nestjs/common';
 import { LoginInput, UserInput, UsersInquiry, SignupInput, ChangePasswordInput, UpdateProviderProfileInput } from '../../libs/dto/user/user.input';
@@ -33,9 +34,9 @@ export class UserResolver {
 	}
 
 	@Mutation(() => User)
-	public async login(@Args('input') input: LoginInput): Promise<User> {
+	public async login(@Args('input') input: LoginInput, @Context() ctx: any): Promise<User> {
 		console.log('Mutation: login');
-		return await this.userService.login(input);
+		return await limitedLogin('user', input.userNick, ctx, () => this.userService.login(input));
 	}
 
 	@UseGuards(AuthGuard)

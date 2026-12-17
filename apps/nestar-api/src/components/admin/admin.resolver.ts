@@ -1,4 +1,5 @@
-import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
+import { Args, Context, Mutation, Query, Resolver } from '@nestjs/graphql';
+import { limitedLogin } from '../../libs/security';
 import { UseGuards } from '@nestjs/common';
 import { ObjectId } from 'mongoose';
 import { AdminService } from './admin.service';
@@ -92,9 +93,11 @@ export class AdminResolver {
 	// ============================================================================
 
 	@Mutation(() => AdminLoginResponse)
-	public async adminLogin(@Args('input') input: AdminLoginInput): Promise<AdminLoginResponse> {
+	public async adminLogin(@Args('input') input: AdminLoginInput, @Context() ctx: any): Promise<AdminLoginResponse> {
 		console.log('Mutation: adminLogin');
-		const user = await this.authService.adminLogin(input.userEmail, input.password);
+		const user = await limitedLogin('admin', input.userEmail, ctx, () =>
+			this.authService.adminLogin(input.userEmail, input.password),
+		);
 		const token = await this.authService.createUserToken(user);
 		return {
 			token,
