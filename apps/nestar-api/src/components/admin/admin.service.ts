@@ -588,7 +588,7 @@ export class AdminService {
 			if (![UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.CONTENT_ADMIN].includes(existingUser.userRole as UserRole)) {
 				await this.userModel.findByIdAndUpdate(
 					existingUser._id,
-					{ userRole: input.role },
+					{ userRole: input.role as UserRole },
 				).exec();
 			}
 
@@ -604,7 +604,7 @@ export class AdminService {
 		const newAdmin = await this.userModel.create({
 			userEmail: input.userEmail,
 			userNick: input.userEmail.split('@')[0],
-			userRole: input.role,
+			userRole: input.role as UserRole,
 			userStatus: UserStatus.ACTIVE,
 			// Password would be set via invitation link
 		});

@@ -52,10 +52,10 @@ beforeAll(async () => {
 	conn = await mongoose.createConnection(uri).asPromise();
 	await conn.dropDatabase();
 
-	const User = conn.model('User', UserSchema);
-	const Org = conn.model('Organization', OrganizationSchema);
-	const Job = conn.model('ServiceRequest', ServiceRequestSchema);
-	const Quote = conn.model('Quote', QuoteSchema);
+	const User = conn.model('User', UserSchema) as mongoose.Model<any>;
+	const Org = conn.model('Organization', OrganizationSchema) as mongoose.Model<any>;
+	const Job = conn.model('ServiceRequest', ServiceRequestSchema) as mongoose.Model<any>;
+	const Quote = conn.model('Quote', QuoteSchema) as mongoose.Model<any>;
 	const hash = await bcrypt.hash(PASSWORD, 4);
 
 	async function account(nick: string, role: string, orgKey: string | null, orgType?: string) {

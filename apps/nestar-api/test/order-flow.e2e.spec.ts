@@ -89,11 +89,11 @@ beforeAll(async () => {
 	}
 	conn = await mongoose.createConnection(uri).asPromise();
 	await conn.dropDatabase();
-	const User = conn.model('User', UserSchema);
-	const Org = conn.model('Organization', OrganizationSchema);
-	Job = conn.model('ServiceRequest', ServiceRequestSchema);
-	Quote = conn.model('Quote', QuoteSchema);
-	Order = conn.model('Order', OrderSchema);
+	const User = conn.model('User', UserSchema) as mongoose.Model<any>;
+	const Org = conn.model('Organization', OrganizationSchema) as mongoose.Model<any>;
+	Job = conn.model('ServiceRequest', ServiceRequestSchema) as mongoose.Model<any>;
+	Quote = conn.model('Quote', QuoteSchema) as mongoose.Model<any>;
+	Order = conn.model('Order', OrderSchema) as mongoose.Model<any>;
 	await Order.syncIndexes();
 	const hash = await bcrypt.hash(PASSWORD, 4);
 

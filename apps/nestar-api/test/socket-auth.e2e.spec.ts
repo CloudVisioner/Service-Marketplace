@@ -68,7 +68,7 @@ beforeAll(async () => {
 	}
 	conn = await mongoose.createConnection(uri).asPromise();
 	await conn.dropDatabase();
-	const User = conn.model('User', UserSchema);
+	const User = conn.model('User', UserSchema) as mongoose.Model<any>;
 	const hash = await bcrypt.hash(PASSWORD, 4);
 	for (const nick of ['wsA', 'wsB']) {
 		const _id = new mongoose.Types.ObjectId();
@@ -136,7 +136,7 @@ describe('websocket login', () => {
 		const c = await connect();
 		send(c, 'auth', token.wsB);
 		expect(await c.closed).toBe(WS_CLOSE_UNAUTHORIZED);
-		const User = conn.model('User', UserSchema);
+		const User = conn.model('User', UserSchema) as mongoose.Model<any>;
 		await User.create({
 			_id: userIds.wsB, userNick: 'wsB', userEmail: 'wsB@test.test', userPassword: 'x', userRole: 'BUYER', userStatus: 'ACTIVE',
 			userAuthType: 'EMAIL', userTotalServiceRequests: 0, userTotalQuotes: 0, userOrgCount: 0,

@@ -36,7 +36,7 @@ beforeAll(async () => {
 	if (!dbName.endsWith('_test')) throw new Error(`Refusing to run: database "${dbName}" does not end with _test.`);
 	conn = await mongoose.createConnection(uri).asPromise();
 	await conn.dropDatabase();
-	const User = conn.model('User', UserSchema);
+	const User = conn.model('User', UserSchema) as mongoose.Model<any>;
 	const hash = await bcrypt.hash(PASSWORD, 4);
 	const base = { userPassword: hash, userStatus: 'ACTIVE', userAuthType: 'EMAIL', userTotalServiceRequests: 0, userTotalQuotes: 0, userOrgCount: 0 };
 	for (const nick of ['limA', 'limB', 'limC']) {
