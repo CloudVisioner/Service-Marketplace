@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Fake values only. Real secrets are never stored in this repo.
+      NODE_ENV: test
+      MONGO_DEV: mongodb://localhost:27017/ServiceMarketplace_test?replicaSet=rs0
+      SECRET_TOKEN: ci-fake-secret
+      CLOUDINARY_CLOUD_NAME: fake
+      CLOUDINARY_API_KEY: fake
+      CLOUDINARY_API_SECRET: fake
+      CHATBASE_API_KEY: fake
+      CHATBASE_CHATBOT_ID: fake
+      CHATBASE_IDENTITY_SECRET: fake
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 25.4.0
+          cache: npm
+
+      # The tests use transactions, so Mongo must be a replica set.
+      # A "services:" container cannot take --replSet, so we start it by hand.
+      - name: Start MongoDB 8.0 replica set
+        run: |
+          docker run -d --name mongo -p 27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do
+            docker exec mongo mongosh --quiet --eval 'db.runCommand({ping:1}).ok' && break
+            sleep 2
+          done
+          docker exec mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
+          for i in $(seq 1 30); do
+            docker exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -q true && break
+            sleep 2
+          done
+
+      - run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit -p tsconfig.json
+      - name: Unit tests
+        run: npm test -- --passWithNoTests
+      - name: Access, order and expiry tests
+        run: npm run test:access
+      - name: Build (API and batch)
+        run: npm run build
+
+      - name: Build the production Docker image
+        run: docker build -t sme-backend:ci .
