@@ -8,12 +8,15 @@ import {
 import { Server } from 'ws';
 import * as WebSocket from 'ws';
 import { AuthService } from '../components/auth/auth.service';
+import { isWsOriginAllowed } from '../libs/security';
 import { User } from '../libs/dto/user/user';
 
 /** Time a new connection has to send a valid token. */
 export const WS_AUTH_TIMEOUT_MS = 5000;
 /** Close code: no token, or a wrong token. */
 export const WS_CLOSE_UNAUTHORIZED = 4401;
+/** Close code: the page that opened the socket is not our frontend (production). */
+export const WS_CLOSE_FORBIDDEN_ORIGIN = 4403;
 
 interface MessagePayload {
 	event: string;
@@ -98,7 +101,12 @@ export class SocketGateway implements OnGatewayInit {
 	}
 
 	/** A new connection is nobody until it sends a valid token. No token in 5 seconds = closed. */
-	public handleConnection(client: WebSocket) {
+	public handleConnection(client: WebSocket, req?: any) {
+		// Production: only a page from FRONTEND_URL may open the chat socket.
+		if (!isWsOriginAllowed(req?.headers?.origin)) {
+			client.close(WS_CLOSE_FORBIDDEN_ORIGIN, 'Origin not allowed');
+			return;
+		}
 		const timer = setTimeout(() => {
 			this.authTimers.delete(client);
 			if (!this.clientAuthMap.has(client)) {

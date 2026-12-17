@@ -41,7 +41,8 @@ export function getGraphqlExposure() {
 	return { playground: open, introspection: open };
 }
 
-/** How many reverse proxies stand in front of the API (for the real client IP). Production default 1: the compose file only publishes the port on 127.0.0.1, so a proxy is the only way in. */
+/** How many reverse proxies stand in front of the API (for the real client IP). Express then takes the client IP from the
+ * right end of X-Forwarded-For: the entry our ONE Nginx added. Anything a visitor writes on the left is ignored. Production default 1: the compose file only publishes the port on 127.0.0.1, so a proxy is the only way in. */
 export function getTrustProxy(): number {
 	const fromEnv = (process.env.TRUST_PROXY || '').trim();
 	if (fromEnv && /^\d+$/.test(fromEnv)) return Number(fromEnv);
@@ -144,5 +145,32 @@ export async function limitedLogin<T>(scope: 'user' | 'admin', account: string, 
 	} catch (err) {
 		loginLimiter.fail([accountKey, ipKey]);
 		throw err;
+	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Signup limit (per IP, every attempt counts)
+// ---------------------------------------------------------------------------------------------------------------
+export const SIGNUP_WINDOW_MS = 60 * 60 * 1000;
+export const MAX_SIGNUPS_PER_IP = 10;
+export const TOO_MANY_SIGNUPS = 'Too many sign-up attempts. Please try again later.';
+export const signupLimiter = new AttemptLimiter(SIGNUP_WINDOW_MS);
+
+export async function limitedSignup<T>(ctx: any, run: () => Promise<T>): Promise<T> {
+	const ipKey = `ip:signup:${clientIp(ctx)}`;
+	if (signupLimiter.count(ipKey) >= MAX_SIGNUPS_PER_IP) {
+		throw new HttpException(TOO_MANY_SIGNUPS, HttpStatus.TOO_MANY_REQUESTS);
+	}
+	signupLimiter.fail([ipKey]); // counted before the work, so parallel requests cannot slip through
+	return run();
+}
+
+/** Browser origin check for websockets (CORS does not cover them). Production only: the origin must be FRONTEND_URL. */
+export function isWsOriginAllowed(origin: string | undefined): boolean {
+	if (!isProduction()) return true;
+	try {
+		return !!origin && getAllowedOrigins().includes(origin.replace(/\/+$/, ''));
+	} catch {
+		return false; // no FRONTEND_URL: refuse
 	}
 }

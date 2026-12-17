@@ -6,6 +6,7 @@ import { User } from '../../libs/dto/user/user';
 import { T } from '../../libs/types/common';
 import { JwtService } from '@nestjs/jwt'
 import { shapeIntoMongoObjectId } from '../../libs/config';
+import { isProduction } from '../../libs/security';
 import { UserAuthType, UserRole, UserStatus } from '../../libs/enums/user.enum';
 
 @Injectable()
@@ -87,6 +88,9 @@ export class AuthService {
     }
 
     public async adminSignup(userNick: string, userEmail: string, password: string): Promise<User> {
+        if (isProduction()) {
+            throw new UnauthorizedException('Admin sign-up is disabled.');
+        }
         const existingSuperAdmin = await this.userModel.findOne({ userRole: UserRole.SUPER_ADMIN }).exec();
         if (existingSuperAdmin) {
             throw new UnauthorizedException('Super admin already exists. Please use login instead.');
