@@ -2,7 +2,6 @@ import { Injectable, InternalServerErrorException, Logger, BadRequestException }
 import { ChatResponse } from '../../libs/dto/chat/chat.output';
 import * as jwt from 'jsonwebtoken';
 import { User } from '../../libs/dto/user/user';
-import { GoogleGenerativeAI } from '@google/generative-ai';
 
 @Injectable()
 export class ChatService {
@@ -11,17 +10,6 @@ export class ChatService {
 	private readonly chatbotId = process.env.CHATBASE_CHATBOT_ID || '';
 	private readonly apiUrl = 'https://www.chatbase.co/api/v1/chat';
 	private readonly identitySecret = process.env.CHATBASE_IDENTITY_SECRET || '';
-	private readonly geminiApiKey = process.env.GEMINI_API_KEY || 'REPLACE_WITH_YOUR_GEMINI_API_KEY';
-	private readonly geminiModelId = 'gemini-2.5-flash';
-
-	private get geminiModel() {
-		if (!this.geminiApiKey) {
-			throw new InternalServerErrorException('GEMINI_API_KEY is not set in environment variables');
-		}
-		const genAI = new GoogleGenerativeAI(this.geminiApiKey);
-		return genAI.getGenerativeModel({ model: this.geminiModelId });
-	}
-
 	async getChatResponse(userMessage: string, sessionId?: string): Promise<ChatResponse> {
 		if (!this.apiKey) {
 			this.logger.warn('CHATBASE_API_KEY is not set in environment variables');
@@ -81,31 +69,6 @@ export class ChatService {
 
 			throw new InternalServerErrorException(
 				`Failed to get chat response: ${error.message}`,
-			);
-		}
-	}
-
-	async getAiResponse(userPrompt: string): Promise<string> {
-		if (!userPrompt || userPrompt.trim().length === 0) {
-			throw new BadRequestException('Prompt cannot be empty');
-		}
-
-		try {
-			const model = this.geminiModel;
-
-			const chat = await model.startChat({
-				history: [],
-				generationConfig: { maxOutputTokens: 1000 },
-			});
-
-			const result = await chat.sendMessage(userPrompt);
-			const response = await result.response;
-
-			return response.text();
-		} catch (error) {
-			this.logger.error(`Error calling Gemini API: ${error.message}`, error.stack);
-			throw new InternalServerErrorException(
-				`Failed to get AI response: ${error.message}`,
 			);
 		}
 	}

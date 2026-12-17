@@ -45,15 +45,4 @@ export class ChatController {
 		const token = await this.chatService.generateIdentityToken(user);
 		return { token };
 	}
-
-	/**
-	 * Gemini AI chat endpoint
-	 * POST /ai/chat { message: string }
-	 */
-	@Post('ai/chat')
-	@HttpCode(HttpStatus.OK)
-	async aiChat(@Body('message') message: string): Promise<{ reply: string }> {
-		const reply = await this.chatService.getAiResponse(message);
-		return { reply };
-	}
 }
