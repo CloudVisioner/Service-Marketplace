@@ -10,15 +10,21 @@ import { UserRole } from '../../libs/enums/user.enum';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { UserUpdate } from '../../libs/dto/user/user.update';
-import { getSerialForImage, shapeIntoMongoObjectId, validMimeTypes } from '../../libs/config';
+import { shapeIntoMongoObjectId } from '../../libs/config';
+import { CloudinaryService } from '../../libs/cloudinary/cloudinary.service';
+import { readValidImage } from '../../libs/cloudinary/image-validation';
 import { WithoutGuard } from '../auth/guards/without.guard';
 import { GraphQLUpload, FileUpload } from 'graphql-upload';
-import { createWriteStream, existsSync, mkdirSync } from 'fs';
 import { Message } from '../../libs/enums/common.enum';
+
+const UPLOAD_TARGETS = ['user', 'organization', 'articles'];
 
 @Resolver()
 export class UserResolver {
-	constructor(private readonly userService: UserService) {}
+	constructor(
+		private readonly userService: UserService,
+		private readonly cloudinaryService: CloudinaryService,
+	) {}
 
 	@Mutation(() => SignupResponse)
 	public async signup(@Args('input') input: SignupInput): Promise<SignupResponse> {
@@ -108,30 +114,17 @@ export class UserResolver {
 	@Mutation((returns) => String)
 	public async imageUploader(
 		@Args({ name: 'file', type: () => GraphQLUpload })
-		{ createReadStream, filename, mimetype }: FileUpload,
-		@Args('target') target: String,
+		file: FileUpload | Promise<FileUpload>, // union type on purpose: a plain `Promise` type makes the ValidationPipe break
+		@Args('target') target: string,
+		@AuthUser() authUser: User,
 	): Promise<string> {
 		console.log('Mutation: imageUploader');
+		this.assertUploadAllowed(target, authUser);
 
-		if (!filename) throw new BadRequestException(Message.UPLOAD_FAILED);
-		const validMime = validMimeTypes.includes(mimetype);
-		if (!validMime) throw new BadRequestException(Message.PROVIDE_ALLOWED_FORMAT);
-
-		const imageName = getSerialForImage(filename);
-		const dir = `uploads/${target}`;
-		if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-		const url = `${dir}/${imageName}`;
-		const stream = createReadStream();
-
-		const result = await new Promise((resolve, reject) => {
-			stream
-				.pipe(createWriteStream(url))
-				.on('finish', () => resolve(true))
-				.on('error', (err) => reject(new BadRequestException(Message.UPLOAD_FAILED)));
-		});
-		if (!result) throw new BadRequestException(Message.UPLOAD_FAILED);
-
-		return url;
+		const { createReadStream } = await file;
+		const buffer = await readValidImage(createReadStream());
+		const uploaded = await this.cloudinaryService.uploadImage(buffer, `sme/${target}`);
+		return uploaded.url;
 	}
 
 	@UseGuards(AuthGuard)
@@ -139,40 +132,38 @@ export class UserResolver {
 	public async imagesUploader(
 		@Args('files', { type: () => [GraphQLUpload] })
 		files: Promise<FileUpload>[],
-		@Args('target') target: String,
+		@Args('target') target: string,
+		@AuthUser() authUser: User,
 	): Promise<string[]> {
 		console.log('Mutation: imagesUploader');
+		this.assertUploadAllowed(target, authUser);
 
-		const uploadedImages = [];
-		const dir = `uploads/${target}`;
-		if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-		const promisedList = files.map(async (img: Promise<FileUpload>, index: number): Promise<Promise<void>> => {
-			try {
-				const { filename, mimetype, createReadStream } = await img;
+		const results = await Promise.allSettled(
+			files.map(async (file) => {
+				const { createReadStream } = await file;
+				const buffer = await readValidImage(createReadStream());
+				return await this.cloudinaryService.uploadImage(buffer, `sme/${target}`);
+			}),
+		);
 
-				const validMime = validMimeTypes.includes(mimetype);
-				if (!validMime) throw new BadRequestException(Message.PROVIDE_ALLOWED_FORMAT);
+		const uploaded = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+		const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+		if (failed) {
+			// One image failed: remove the ones that were already uploaded in this request.
+			await this.cloudinaryService.deleteImages(uploaded.map((u) => u.publicId));
+			throw failed.reason instanceof BadRequestException || failed.reason instanceof InternalServerErrorException
+				? failed.reason
+				: new BadRequestException(Message.UPLOAD_FAILED);
+		}
+		return uploaded.map((u) => u.url);
+	}
 
-				const imageName = getSerialForImage(filename);
-				const url = `${dir}/${imageName}`;
-				const stream = createReadStream();
-
-				const result = await new Promise((resolve, reject) => {
-					stream
-						.pipe(createWriteStream(url))
-						.on('finish', () => resolve(true))
-						.on('error', (err) => reject(new BadRequestException(Message.UPLOAD_FAILED)));
-				});
-				if (!result) throw new BadRequestException(Message.UPLOAD_FAILED);
-
-				uploadedImages[index] = url;
-			} catch (err) {
-				console.log('Error, file missing!');
-			}
-		});
-
-		await Promise.all(promisedList);
-		return uploadedImages;
+	/** Only known targets are allowed, and only admins may upload to "articles". */
+	private assertUploadAllowed(target: string, authUser: User): void {
+		if (!UPLOAD_TARGETS.includes(target)) throw new BadRequestException(Message.INVALID_UPLOAD_TARGET);
+		if (target === 'articles' && authUser?.userRole !== UserRole.ADMIN) {
+			throw new BadRequestException(Message.ONLY_SPECIFIC_ROLES_ALLOWED);
+		}
 	}
 
 	@UseGuards(AuthGuard)

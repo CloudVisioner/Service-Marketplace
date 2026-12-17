@@ -17,7 +17,10 @@ export enum Message {
 	TOKEN_NOT_EXIST = 'Bearer Token is not provided!',
 	ONLY_SPECIFIC_ROLES_ALLOWED = 'Allowed only for members with specific roles!',
 	NOT_ALLOWED_REQUEST = 'Not allowed Request!',
-	PROVIDE_ALLOWED_FORMAT = 'Please provide jpg, jpeg or png images!',
+	PROVIDE_ALLOWED_FORMAT = 'Please provide a real jpg, png or webp image!',
+	IMAGE_SERVICE_NOT_CONFIGURED = 'Image storage is not set up correctly. Please contact support.',
+	IMAGE_TOO_LARGE = 'Image is larger than 5 MB!',
+	INVALID_UPLOAD_TARGET = 'Invalid upload target!',
 	SELF_SUBSCRIPTION_DENIED = 'Self subscription is denied!',
 }
 

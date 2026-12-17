@@ -8,6 +8,7 @@ import QuoteSchema from '../../schemas/Quote.model';
 import OrganizationSchema from '../../schemas/Organization.model';
 import { AuthModule } from '../auth/auth.module';
 import { LikeModule } from '../like/like.module';
+import { CloudinaryService } from '../../libs/cloudinary/cloudinary.service';
 import FollowSchema from '../../schemas/Follow.model';
 
 @Module({
@@ -22,7 +23,7 @@ import FollowSchema from '../../schemas/Follow.model';
 		AuthModule,
 		LikeModule,
 	],
-	providers: [UserResolver, UserService],
+	providers: [UserResolver, UserService, CloudinaryService],
 	exports: [UserService],
 })
 export class UserModule {}

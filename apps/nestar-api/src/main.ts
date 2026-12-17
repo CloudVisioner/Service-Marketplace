@@ -35,7 +35,8 @@ async function bootstrap() {
 	);
 	app.useGlobalInterceptors(new LoggingInterceptor());
 	app.enableCors({ origin: true, credentials: true });
-	app.use(graphqlUploadExpress({ maxFileSize: 50000000, maxFiles: 10 }));
+	app.use(graphqlUploadExpress({ maxFileSize: 5 * 1024 * 1024, maxFiles: 10 }));
+	// Old images saved before Cloudinary still live here, so old links keep working.
 	app.use('/uploads', express.static('./uploads'));
 	app.useWebSocketAdapter(new WsAdapter(app));
 
