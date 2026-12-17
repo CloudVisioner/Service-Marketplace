@@ -8,9 +8,9 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 export class ChatService {
 	private readonly logger = new Logger(ChatService.name);
 	private readonly apiKey = process.env.CHATBASE_API_KEY || '';
-	private readonly chatbotId = process.env.CHATBASE_CHATBOT_ID || 'XjMt_yb-TzrAnD8ToERXq';
+	private readonly chatbotId = process.env.CHATBASE_CHATBOT_ID || '';
 	private readonly apiUrl = 'https://www.chatbase.co/api/v1/chat';
-	private readonly identitySecret = 'aty7n8abhgdj3f5fmmddzumvem0f04jf';
+	private readonly identitySecret = process.env.CHATBASE_IDENTITY_SECRET || '';
 	private readonly geminiApiKey = process.env.GEMINI_API_KEY || 'REPLACE_WITH_YOUR_GEMINI_API_KEY';
 	private readonly geminiModelId = 'gemini-2.5-flash';
 
@@ -134,6 +134,10 @@ export class ChatService {
 
 			if (user.userRole) {
 				payload.role = user.userRole;
+			}
+
+			if (!this.identitySecret) {
+				throw new InternalServerErrorException('CHATBASE_IDENTITY_SECRET is not set in environment variables');
 			}
 
 			const token = jwt.sign(payload, this.identitySecret, { algorithm: 'HS256' });
