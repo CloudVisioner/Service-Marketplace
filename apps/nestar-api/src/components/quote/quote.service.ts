@@ -14,6 +14,7 @@ import { Order } from '../../libs/dto/order/order';
 import { AcceptQuoteResponse } from '../../libs/dto/quote/accept-quote-response';
 import { ServiceRequest } from '../../libs/dto/service-request/service-request';
 import { UserRole } from '../../libs/enums/user.enum';
+import { isQuoteExpired, QUOTE_EXPIRED_MESSAGE } from '../../libs/quote-expiry';
 import { jobVisibilityFilter, loadViewer, quoteVisibilityFilter, Viewer } from '../service-request/service-request-access';
 
 @Injectable()
@@ -55,6 +56,10 @@ export class QuoteService {
 			// Rule: Must own SERVICE_PROVIDER org
 			if (org.orgType !== 'SERVICE_PROVIDER') {
 				throw new BadRequestException('Only SERVICE_PROVIDER organizations can send quotes.');
+			}
+
+			if (input.quoteValidUntil && new Date(input.quoteValidUntil).getTime() <= Date.now()) {
+				throw new BadRequestException('The valid-until date must be in the future.');
 			}
 
 			// Verify service request exists
@@ -131,7 +136,9 @@ export class QuoteService {
 		const quote = await this.findQuoteOnBuyerJob(viewer, quoteIdObj);
 		const buyerOrgId = viewer.orgId;
 
-		const result = await this.connection.transaction(async (session) => {
+		let result: any;
+		try {
+		result = await this.connection.transaction(async (session) => {
 			// 1. claim the job (only an OPEN job can accept a quote)
 			const job = await this.serviceRequestModel
 				.findOneAndUpdate(
@@ -156,7 +163,15 @@ export class QuoteService {
 				)
 				.exec();
 			if (!acceptedQuote) {
+				const now: any = await this.quoteModel.findById(quoteIdObj).select('quoteStatus').session(session).lean().exec();
+				if (now?.quoteStatus === QuoteStatus.EXPIRED) throw new BadRequestException(QUOTE_EXPIRED_MESSAGE);
 				throw new BadRequestException('Quote is not in pending status');
+			}
+
+			// The server decides, not the batch app: a quote past its date cannot be accepted, even if the hourly
+			// job has not marked it EXPIRED yet. Throwing here rolls the whole transaction back (job stays OPEN).
+			if (isQuoteExpired(acceptedQuote)) {
+				throw new BadRequestException(QUOTE_EXPIRED_MESSAGE);
 			}
 
 			// 3. reject the other pending quotes of this job
@@ -184,6 +199,13 @@ export class QuoteService {
 
 			return { quote: acceptedQuote, serviceRequest: job, order: newOrder };
 		});
+		} catch (err) {
+			// Tidy up: mark the expired quote EXPIRED now (only if it is still PENDING).
+			if (err instanceof BadRequestException && err.message === QUOTE_EXPIRED_MESSAGE) {
+				await this.quoteModel.updateOne({ _id: quoteIdObj, quoteStatus: QuoteStatus.PENDING }, { quoteStatus: QuoteStatus.EXPIRED });
+			}
+			throw err;
+		}
 
 		// Notification after the transaction (a failed notification must not undo the order)
 		try {
@@ -341,9 +363,15 @@ export class QuoteService {
 		const viewer = await loadViewer(this.userModel, userId);
 		const quote = await this.findOwnQuote(viewer, quoteIdObj);
 
-		// Only allow updating PENDING quotes
+		// Only allow updating PENDING quotes that have not expired
+		if (quote.quoteStatus === QuoteStatus.EXPIRED || (quote.quoteStatus === QuoteStatus.PENDING && isQuoteExpired(quote))) {
+			throw new BadRequestException(QUOTE_EXPIRED_MESSAGE);
+		}
 		if (quote.quoteStatus !== QuoteStatus.PENDING) {
 			throw new BadRequestException(`Cannot update quote. Quote status is ${quote.quoteStatus}. Only PENDING quotes can be updated.`);
+		}
+		if (input.quoteValidUntil !== undefined && new Date(input.quoteValidUntil).getTime() <= Date.now()) {
+			throw new BadRequestException('The valid-until date must be in the future.');
 		}
 
 		// Build update object with only provided fields

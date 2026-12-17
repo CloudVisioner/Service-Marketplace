@@ -1,46 +1,26 @@
-import { Controller, Get, Logger } from '@nestjs/common';
+import { Controller, Logger } from '@nestjs/common';
+import { Cron, CronExpression, Timeout } from '@nestjs/schedule';
 import { BatchService } from './batch.service';
-import { Cron, Timeout } from '@nestjs/schedule';
-import { BATCH_ROLLBACK, BATCH_TOP_AGENTS, BATCH_TOP_PROPERTIES } from './lib/config';
+import { BATCH_EXPIRE_QUOTES } from './lib/config';
 
 @Controller()
 export class BatchController {
-	private logger: Logger = new Logger('BatchController');
+	private readonly logger = new Logger('BatchController');
+
 	constructor(private readonly batchService: BatchService) {}
 
-	@Timeout(1000)
-	handleTimeout() {
+	/** Catch up right after a start or restart. */
+	@Timeout(5000)
+	async onStart() {
 		this.logger.debug('BATCH SERVER READY');
+		await this.expireQuotes();
 	}
 
-	@Cron('00 * * * * *', { name: BATCH_ROLLBACK })
-	public async batchRollback() {
+	/** Every hour. */
+	@Cron(CronExpression.EVERY_HOUR, { name: BATCH_EXPIRE_QUOTES })
+	async expireQuotes() {
 		try {
-		} catch (err) {
-			this.logger.error(err);
-		}
-		this.logger['context'] = BATCH_ROLLBACK;
-		this.logger.debug('EXECUTED');
-		await this.batchService.batchRollerback();
-	}
-
-	@Cron('20 * * * * *', { name: BATCH_TOP_PROPERTIES })
-	public async batchTopProperties() {
-		try {
-			this.logger['context'] = BATCH_TOP_PROPERTIES;
-			this.logger.debug('EXECUTED');
-			await this.batchService.batchTopProperties();
-		} catch (err) {
-			this.logger.error(err);
-		}
-	}
-
-	@Cron('40 * * * * *', { name: BATCH_TOP_AGENTS })
-	public async batchTopAgents() {
-		try {
-			this.logger['context'] = BATCH_TOP_AGENTS;
-			this.logger.debug('EXECUTED');
-			await this.batchService.batchTopAgents();
+			await this.batchService.expireQuotes();
 		} catch (err) {
 			this.logger.error(err);
 		}
