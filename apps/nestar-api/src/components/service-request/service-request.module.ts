@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import ServiceRequestSchema from '../../schemas/ServiceRequest.model';
 import OrganizationSchema from '../../schemas/Organization.model';
 import UserSchema from '../../schemas/User.model';
+import QuoteSchema from '../../schemas/Quote.model';
 import { ServiceRequestService } from './service-request.service';
 import { ServiceRequestResolver } from './service-request.resolver';
 import { AuthModule } from '../auth/auth.module';
@@ -22,6 +23,10 @@ import { OrganizationModule } from '../organization/organization.module';
 			{
 				name: 'User',
 				schema: UserSchema,
+			},
+			{
+				name: 'Quote',
+				schema: QuoteSchema,
 			},
 		]),
 		AuthModule,

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, InternalServerErrorException } from '@nestjs/common';
+import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, ObjectId } from 'mongoose';
 import { BuyerServiceRequests, ServiceRequest, ServiceRequestMeta, ServiceRequests } from '../../libs/dto/service-request/service-request';
@@ -8,6 +8,7 @@ import { ServiceRequestStatus, Urgency } from '../../libs/enums/service-request.
 import { Message } from '../../libs/enums/common.enum';
 import { T } from '../../libs/types/common';
 import { shapeIntoMongoObjectId } from '../../libs/config';
+import { jobVisibilityFilter, loadViewer, quoteVisibilityFilter, withVisibility } from './service-request-access';
 
 @Injectable()
 export class ServiceRequestService {
@@ -15,6 +16,7 @@ export class ServiceRequestService {
 		@InjectModel('ServiceRequest') private serviceRequestModel: Model<ServiceRequest>,
 		@InjectModel('Organization') private organizationModel: Model<any>,
 		@InjectModel('User') private userModel: Model<any>,
+		@InjectModel('Quote') private quoteModel: Model<any>,
 	) {}
 
 	public async createServiceRequest(userId: ObjectId, input: ServiceRequestInput): Promise<ServiceRequest> {
@@ -383,9 +385,15 @@ export class ServiceRequestService {
 	public async getServiceRequest(userId: ObjectId | null, requestId: ObjectId): Promise<ServiceRequest> {
 		const requestIdObj = shapeIntoMongoObjectId(requestId);
 
+		// Access rule (see service-request-access.ts). A job the user may not see looks the same as a job that
+		// does not exist, so nobody can learn that it exists.
+		const viewer = await loadViewer(this.userModel, userId);
+		const visibility = await jobVisibilityFilter(viewer, this.quoteModel);
+		const quoteFilter = quoteVisibilityFilter(viewer);
+
 		const result = await this.serviceRequestModel
 			.aggregate([
-				{ $match: { _id: requestIdObj } },
+				{ $match: withVisibility(visibility, { _id: requestIdObj }) },
 				{
 					$lookup: {
 						from: 'organizations',
@@ -415,6 +423,7 @@ export class ServiceRequestService {
 						foreignField: 'quoteServiceReqId',
 						as: 'quotes',
 						pipeline: [
+							{ $match: quoteFilter },
 							{
 								$lookup: {
 									from: 'organizations',
@@ -445,7 +454,7 @@ export class ServiceRequestService {
 			.exec();
 
 		if (!result.length) {
-			throw new InternalServerErrorException(Message.NO_DATA_FOUND);
+			throw new NotFoundException(Message.NO_DATA_FOUND);
 		}
 
 		// Normalize fields and handle null values for old records
@@ -510,8 +519,10 @@ export class ServiceRequestService {
 		return serviceRequest;
 	}
 
-	public async getAllServiceRequests(input: ServiceRequestInquiry): Promise<ServiceRequests> {
+	public async getAllServiceRequests(userId: ObjectId | null, input: ServiceRequestInquiry): Promise<ServiceRequests> {
 		const match: T = {};
+		const viewer = await loadViewer(this.userModel, userId);
+		const visibility = await jobVisibilityFilter(viewer, this.quoteModel);
 
 		if (input.search.reqStatus) {
 			match.reqStatus = input.search.reqStatus;
@@ -544,7 +555,7 @@ export class ServiceRequestService {
 
 		const result = await this.serviceRequestModel
 			.aggregate([
-				{ $match: match },
+				{ $match: withVisibility(visibility, match) },
 				{ $sort: sort },
 				{
 					$facet: {

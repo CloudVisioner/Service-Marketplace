@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { User } from 'apps/nestar-api/src/libs/dto/user/user';
+import { User } from '../../nestar-api/src/libs/dto/user/user';
 import { Model } from 'mongoose';
 
 @Injectable()

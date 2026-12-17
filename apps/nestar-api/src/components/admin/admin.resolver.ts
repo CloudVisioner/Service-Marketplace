@@ -237,7 +237,10 @@ export class AdminResolver {
 
 	@UseGuards(AuthGuard, AdminGuard)
 	@Query(() => GetAllServiceRequestsResponse)
-	public async getAllServiceRequests(@Args('input') input: GetAllServiceRequestsInput): Promise<GetAllServiceRequestsResponse> {
+	public async getAllServiceRequests(
+		@Args('input') input: GetAllServiceRequestsInput,
+		@AuthUser('_id') adminId: ObjectId,
+	): Promise<GetAllServiceRequestsResponse> {
 		console.log('Query: getAllServiceRequests');
 		// Convert admin input to service request inquiry format
 		const serviceRequestInquiry: any = {
@@ -250,7 +253,7 @@ export class AdminResolver {
 				isFlagged: input.search?.isFlagged,
 			},
 		};
-		return await this.serviceRequestService.getAllServiceRequests(serviceRequestInquiry);
+		return await this.serviceRequestService.getAllServiceRequests(adminId, serviceRequestInquiry);
 	}
 
 	@UseGuards(AuthGuard, AdminGuard)

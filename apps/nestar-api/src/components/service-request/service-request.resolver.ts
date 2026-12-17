@@ -74,9 +74,12 @@ export class ServiceRequestResolver {
 
 	@UseGuards(AuthGuard)
 	@Query(() => ServiceRequests)
-	public async getServiceRequests(@Args('input') input: ServiceRequestInquiry): Promise<ServiceRequests> {
+	public async getServiceRequests(
+		@Args('input') input: ServiceRequestInquiry,
+		@AuthUser('_id') userId: ObjectId,
+	): Promise<ServiceRequests> {
 		console.log('Query: getServiceRequests');
-		return await this.serviceRequestService.getAllServiceRequests(input);
+		return await this.serviceRequestService.getAllServiceRequests(userId, input);
 	}
 
 	@Roles(UserRole.BUYER, UserRole.ADMIN)

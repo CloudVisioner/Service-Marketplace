@@ -5,7 +5,7 @@ import { ConfigModule } from '@nestjs/config';
 import { DatabaseModule } from './database/database.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { MongooseModule } from '@nestjs/mongoose';
-import UserSchema from 'apps/nestar-api/src/schemas/User.model';
+import UserSchema from '../../nestar-api/src/schemas/User.model';
 
 @Module({
 	imports: [

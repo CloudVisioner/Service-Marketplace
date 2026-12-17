@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { InjectConnection, MongooseModule } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
-import { getMongoConfig } from 'apps/nestar-api/src/database/mongo-config';
+import { getMongoConfig } from '../../../nestar-api/src/database/mongo-config';
 
 @Module({
 	imports: [

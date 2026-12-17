@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, InternalServerErrorException } from '@nestjs/common';
+import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, ObjectId } from 'mongoose';
 import { Quote } from '../../libs/dto/quote/quote';
@@ -14,6 +14,7 @@ import { Order } from '../../libs/dto/order/order';
 import { AcceptQuoteResponse } from '../../libs/dto/quote/accept-quote-response';
 import { ServiceRequest } from '../../libs/dto/service-request/service-request';
 import { UserRole } from '../../libs/enums/user.enum';
+import { jobVisibilityFilter, loadViewer, quoteVisibilityFilter } from '../service-request/service-request-access';
 
 @Injectable()
 export class QuoteService {
@@ -260,9 +261,18 @@ export class QuoteService {
 	public async getQuotesByRequest(requestId: ObjectId, userId?: ObjectId | null): Promise<Quote[]> {
 		const requestIdObj = shapeIntoMongoObjectId(requestId);
 
+		// Same access rule as the job itself (see service-request-access.ts). A job the user may not see
+		// answers "not found". On a visible job a provider sees only their own quotes.
+		const viewer = await loadViewer(this.userModel, userId);
+		const visibility = await jobVisibilityFilter(viewer, this.quoteModel as any);
+		const visibleJob = await this.serviceRequestModel.findOne({ $and: [visibility, { _id: requestIdObj }] }).select('_id').lean().exec();
+		if (!visibleJob) {
+			throw new NotFoundException(Message.NO_DATA_FOUND);
+		}
+
 		const result = await this.quoteModel
 			.aggregate([
-				{ $match: { quoteServiceReqId: requestIdObj } },
+				{ $match: { quoteServiceReqId: requestIdObj, ...quoteVisibilityFilter(viewer) } },
 				{
 					$lookup: {
 						from: 'organizations',
@@ -421,15 +431,12 @@ export class QuoteService {
 	public async getProvidersQuote(requestId: ObjectId, buyerId: ObjectId): Promise<Quote[]> {
 		const requestIdObj = shapeIntoMongoObjectId(requestId);
 
-		// Verify service request exists
-		const serviceRequest = await this.serviceRequestModel.findById(requestIdObj).exec();
+		// The job must belong to the buyer's organization. Another buyer's job answers "not found".
+		const viewer = await loadViewer(this.userModel, buyerId);
+		const visibility = await jobVisibilityFilter(viewer, this.quoteModel as any);
+		const serviceRequest = await this.serviceRequestModel.findOne({ $and: [visibility, { _id: requestIdObj }] }).select('_id').lean().exec();
 		if (!serviceRequest) {
-			throw new BadRequestException('Service request not found.');
-		}
-
-		// Verify buyer owns the service request
-		if (serviceRequest.reqCreatedByUserId.toString() !== buyerId.toString()) {
-			throw new BadRequestException('You can only view quotes for your own service requests.');
+			throw new NotFoundException(Message.NO_DATA_FOUND);
 		}
 
 		// Get all quotes for this service request with provider and user data
