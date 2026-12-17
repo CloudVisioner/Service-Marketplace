@@ -1,0 +1,49 @@
+# PRODUCTION compose: API + batch only. No Mongo container (production uses Atlas).
+# Secrets are NOT in this repo. They live on the server in a file outside the project:
+#   SME_ENV_FILE=/etc/sme/backend.env   (default)
+# That file holds MONGO_PROD, SECRET_TOKEN, CLOUDINARY_*, CHATBASE_* ... (see .env.example).
+# The local setup is docker-compose.yml. Do not mix them.
+#
+#   docker compose -f docker-compose.prod.yml up -d
+#   SME_IMAGE=sme-backend:1.2.3 docker compose -f docker-compose.prod.yml up -d
+name: sme-prod
+
+x-app: &app
+  image: ${SME_IMAGE:-sme-backend:latest}
+  env_file:
+    - ${SME_ENV_FILE:-/etc/sme/backend.env}
+  environment:
+    NODE_ENV: production
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  nestar-api:
+    <<: *app
+    container_name: sme-api
+    command: ["node", "dist/apps/nestar-api/main"]
+    environment:
+      NODE_ENV: production
+      PORT_API: "3000"
+    ports:
+      - "127.0.0.1:${API_HOST_PORT:-4001}:3000"
+    volumes:
+      - uploads:/app/uploads
+
+  nestar-batch:
+    <<: *app
+    container_name: sme-batch
+    command: ["node", "dist/apps/nestar-batch/main"]
+    environment:
+      NODE_ENV: production
+      PORT_BATCH: "3000"
+    # no published port: the batch app is only called by its own timer
+
+volumes:
+  uploads:
