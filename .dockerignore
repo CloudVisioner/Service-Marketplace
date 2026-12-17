@@ -1,0 +1,22 @@
+# secrets: never send these into an image
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# not needed at build time
+.git
+.github
+.gitignore
+node_modules
+dist
+coverage
+uploads
+logs
+*.log
+.DS_Store
+docker-compose*.yml
+Dockerfile
+.dockerignore
+deploy.sh
