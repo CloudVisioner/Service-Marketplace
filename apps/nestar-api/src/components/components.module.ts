@@ -11,6 +11,7 @@ import { NotificationModule } from './notification/notification.module';
 import { OrderModule } from './order/order.module';
 import { AdminModule } from './admin/admin.module';
 import { ChatModule } from './chat/chat.module';
+import { AiAssistantModule } from './ai-assistant/ai-assistant.module';
 
 @Module({
 	imports: [
@@ -26,6 +27,7 @@ import { ChatModule } from './chat/chat.module';
 		OrderModule,
 		AdminModule,
 		ChatModule,
+		AiAssistantModule,
 	],
 	providers: [],
 })
