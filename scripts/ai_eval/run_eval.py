@@ -3,7 +3,7 @@
 Runs the 30 requests in cases.py through the REAL local API (mutation aiFillJobForm, real Gemini) and scores the answers.
 Python 3 standard library only.
 
-  python3 backend/scripts/ai_eval/run_eval.py --label "round 0" --write-doc backend/docs/ai-eval.md
+  python3 backend/scripts/ai_eval/run_eval.py --label "round 0" --write-doc docs/ai-eval.md
 
 - Uses made-up eval buyers (evalbot1..6) in the LOCAL dev database. Refuses any API address that is not localhost.
 - Waits between requests (free Gemini limit). Our own limit is 10 AI requests per user per hour, so requests are spread
