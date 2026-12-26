@@ -227,6 +227,16 @@ export class ProviderSortInput {
 	@IsOptional()
 	@Field(() => Number, { nullable: true })
 	maxBudget?: number;
+
+	/** Several subcategories at once (any of them matches). `subCategory` above is the single-value version. */
+	@IsOptional()
+	@Field(() => [SubCategory], { nullable: true })
+	subCategories?: SubCategory[];
+
+	/** true = only verified organizations */
+	@IsOptional()
+	@Field(() => Boolean, { nullable: true })
+	verifiedOnly?: boolean;
 }
 
 /**

@@ -739,17 +739,39 @@ export class OrganizationService {
 		if (input.subCategory) {
 			match.subCategory = input.subCategory;
 		}
-
-		if (input.location) {
-			match.$or = [
-				{ orgCountry: { $regex: input.location, $options: 'i' } },
-				{ orgCity: { $regex: input.location, $options: 'i' } },
-				{ organizationLocation: { $regex: input.location, $options: 'i' } },
-			];
+		if (input.subCategories && input.subCategories.length > 0) {
+			match.subCategory = { $in: input.subCategories };
 		}
 
-		if (input.searchQuery) {
-			match.$text = { $search: input.searchQuery };
+		if (input.verifiedOnly) {
+			match.orgVerified = true;
+		}
+
+		// Conditions that each need an "$or" go into one "$and" list, so they do not overwrite each other.
+		const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+		const and: T[] = [];
+
+		if (input.location) {
+			const loc = escapeRegex(input.location.trim());
+			and.push({
+				$or: [
+					{ orgCountry: { $regex: loc, $options: 'i' } },
+					{ orgCity: { $regex: loc, $options: 'i' } },
+					{ organizationLocation: { $regex: loc, $options: 'i' } },
+				],
+			});
+		}
+
+		// Search: every word must appear in the name, title, description or skills (partial words ok, any case)
+		const words = (input.searchQuery || '').trim().split(/\s+/).filter(Boolean).slice(0, 8);
+		for (const word of words) {
+			const rx = { $regex: escapeRegex(word), $options: 'i' };
+			and.push({
+				$or: [{ organizationName: rx }, { serviceTitle: rx }, { organizationDescription: rx }, { orgSkills: rx }],
+			});
+		}
+		if (and.length > 0) {
+			match.$and = and;
 		}
 
 		if (input.minBudget !== undefined || input.maxBudget !== undefined) {
@@ -760,29 +782,41 @@ export class OrganizationService {
 			if (input.maxBudget !== undefined) {
 				match.organizationHourlyRate.$lte = input.maxBudget;
 			}
+			// "price on request" (rate 0 or missing) never counts as cheap
+			match.organizationHourlyRate.$gt = 0;
 		}
 
-		// Determine sort order
+		// Sort order (_id last, so pages never repeat or skip a provider)
 		let sortOrder: T = {};
 		switch (input.sortBy) {
+			case 'createdAt':
+				sortOrder = { createdAt: -1, _id: 1 };
+				break;
+			case 'organizationHourlyRate':
+			case 'startingRate':
+				sortOrder = { rateSort: 1, _id: 1 }; // providers without a price go last
+				break;
+			case 'orgAverageRating':
 			case 'rating':
-				sortOrder = { orgAverageRating: -1, reviewsCount: -1 };
+				sortOrder = { orgAverageRating: -1, reviewsCount: -1, _id: 1 };
 				break;
 			case 'projects':
-				sortOrder = { orgTotalProjects: -1 };
+				sortOrder = { orgTotalProjects: -1, _id: 1 };
 				break;
 			case 'responseTime':
-				sortOrder = { orgResponseTimeAvg: 1 };
-				break;
-			case 'startingRate':
-				sortOrder = { organizationHourlyRate: 1 };
+				sortOrder = { orgResponseTimeAvg: 1, _id: 1 };
 				break;
 			default:
-				sortOrder = { orgAverageRating: -1 };
+				sortOrder = { orgAverageRating: -1, _id: 1 };
 		}
 
 		const result = await this.organizationModel.aggregate([
 			{ $match: match },
+			{
+				$addFields: {
+					rateSort: { $cond: [{ $gt: ['$organizationHourlyRate', 0] }, '$organizationHourlyRate', 1e12] },
+				},
+			},
 			{
 				$facet: {
 					list: [
