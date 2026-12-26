@@ -1,9 +1,10 @@
 import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { HydratedDocument, Model, ObjectId } from 'mongoose';
-import { CSCenterContent, CSFAQ } from '../../../libs/dto/admin/admin.output';
+import { CSCenterContent, CSFAQ, SupportRequest, GetSupportRequestsResponse } from '../../../libs/dto/admin/admin.output';
 import {
 	CreateCSFAQInput,
+	CreateSupportRequestInput,
 	UpdateCSCenterContentInput,
 	UpdateCSFAQInput,
 } from '../../../libs/dto/admin/admin.input';
@@ -17,6 +18,7 @@ export class CustomerSupportService {
 	constructor(
 		@InjectModel('CSCenterContent') private csCenterModel: Model<CSCenterContent>,
 		@InjectModel('CSFAQ') private csFaqModel: Model<CSFAQ>,
+		@InjectModel('SupportRequest') private supportModel: Model<SupportRequest>,
 	) {}
 
 	/**
@@ -174,5 +176,29 @@ export class CustomerSupportService {
 
 		return result;
 	}
-}
 
+	/**
+	 * Public contact form: saves one support request. The text is stored as plain text (the page shows it as text).
+	 */
+	public async createSupportRequest(input: CreateSupportRequestInput): Promise<SupportRequest> {
+		const created = await this.supportModel.create({
+			name: input.name.trim(),
+			email: input.email.trim().toLowerCase(),
+			topic: input.topic,
+			message: input.message.trim(),
+		} as any);
+		return created.toObject() as SupportRequest;
+	}
+
+	/**
+	 * Admin: newest support requests first
+	 */
+	public async getSupportRequests(page: number, limit: number): Promise<GetSupportRequestsResponse> {
+		const skip = (Math.max(page, 1) - 1) * limit;
+		const [list, total] = await Promise.all([
+			this.supportModel.find().sort({ createdAt: -1 }).skip(skip).limit(limit).lean().exec(),
+			this.supportModel.countDocuments().exec(),
+		]);
+		return { list: list as unknown as SupportRequest[], metaCounter: [{ total }] };
+	}
+}

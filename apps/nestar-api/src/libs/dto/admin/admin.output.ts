@@ -544,3 +544,40 @@ export class SuccessResponse {
 	@Field(() => Boolean)
 	success: boolean;
 }
+
+// ============================================================================
+// SUPPORT REQUESTS
+// ============================================================================
+
+@ObjectType()
+export class SupportRequest {
+	@Field(() => String)
+	_id: mongoose.ObjectId;
+
+	@Field(() => String)
+	name: string;
+
+	@Field(() => String)
+	email: string;
+
+	@Field(() => String)
+	topic: string;
+
+	@Field(() => String)
+	message: string;
+
+	@Field(() => String)
+	status: string;
+
+	@Field(() => Date)
+	createdAt: Date;
+}
+
+@ObjectType()
+export class GetSupportRequestsResponse {
+	@Field(() => [SupportRequest])
+	list: SupportRequest[];
+
+	@Field(() => [TotalCounter], { nullable: true })
+	metaCounter: TotalCounter[];
+}

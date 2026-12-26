@@ -1,5 +1,5 @@
 import { Field, InputType, Int } from '@nestjs/graphql';
-import { IsNotEmpty, IsOptional, Min, Max, IsEmail, IsEnum, IsDateString } from 'class-validator';
+import { IsNotEmpty, IsOptional, Min, Max, IsEmail, IsEnum, IsDateString, IsIn, MaxLength, MinLength } from 'class-validator';
 import { UserRole, UserStatus } from '../../enums/user.enum';
 import { OrganizationStatus } from '../../enums/organization.enum';
 import { ServiceRequestStatus } from '../../enums/service-request.enum';
@@ -883,4 +883,35 @@ export class AdminSignupInput {
 	@IsNotEmpty()
 	@Field(() => String)
 	password: string;
+}
+
+// ============================================================================
+// SUPPORT REQUESTS (public contact form)
+// ============================================================================
+
+export const SUPPORT_TOPICS = ['Buying', 'Providing', 'Account', 'Something is broken', 'Other'];
+
+@InputType()
+export class CreateSupportRequestInput {
+	@IsNotEmpty()
+	@MaxLength(100)
+	@Field(() => String)
+	name: string;
+
+	@IsNotEmpty()
+	@IsEmail()
+	@MaxLength(200)
+	@Field(() => String)
+	email: string;
+
+	@IsNotEmpty()
+	@IsIn(SUPPORT_TOPICS)
+	@Field(() => String)
+	topic: string;
+
+	@IsNotEmpty()
+	@MinLength(10)
+	@MaxLength(2000)
+	@Field(() => String)
+	message: string;
 }

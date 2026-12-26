@@ -1,5 +1,5 @@
-import { Args, Context, Mutation, Query, Resolver } from '@nestjs/graphql';
-import { limitedLogin } from '../../libs/security';
+import { Args, Context, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
+import { limitedLogin, limitedSupport } from '../../libs/security';
 import { UseGuards } from '@nestjs/common';
 import { ObjectId } from 'mongoose';
 import { AdminService } from './admin.service';
@@ -42,6 +42,7 @@ import {
 	UpdatePlatformSettingsInput,
 	UpdateCSCenterContentInput,
 	CreateCSFAQInput,
+	CreateSupportRequestInput,
 	UpdateCSFAQInput,
 	AdminLoginInput,
 	AdminSignupInput,
@@ -63,6 +64,8 @@ import {
 	PlatformSettings,
 	CSCenterContent,
 	CSFAQ,
+	SupportRequest,
+	GetSupportRequestsResponse,
 	DashboardStatistics,
 	AdminLoginResponse,
 	SuccessResponse,
@@ -652,5 +655,30 @@ export class AdminResolver {
 	): Promise<CSFAQ> {
 		console.log('Mutation: deleteCSFAQ');
 		return await this.customerSupportService.deleteCSFAQ(faqId);
+	}
+
+	/**
+	 * Public mutation: contact form. At most 5 per IP per hour.
+	 */
+	@Mutation(() => SupportRequest)
+	public async createSupportRequest(
+		@Args('input') input: CreateSupportRequestInput,
+		@Context() ctx: any,
+	): Promise<SupportRequest> {
+		console.log('Mutation: createSupportRequest');
+		return await limitedSupport(ctx, () => this.customerSupportService.createSupportRequest(input));
+	}
+
+	/**
+	 * Admin query: list support requests (newest first)
+	 */
+	@UseGuards(AuthGuard, AdminGuard)
+	@Query(() => GetSupportRequestsResponse)
+	public async getSupportRequests(
+		@Args('page', { type: () => Int, defaultValue: 1 }) page: number,
+		@Args('limit', { type: () => Int, defaultValue: 50 }) limit: number,
+	): Promise<GetSupportRequestsResponse> {
+		console.log('Query: getSupportRequests');
+		return await this.customerSupportService.getSupportRequests(page, Math.min(Math.max(limit, 1), 100));
 	}
 }

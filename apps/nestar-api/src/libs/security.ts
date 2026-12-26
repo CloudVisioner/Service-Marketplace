@@ -165,6 +165,23 @@ export async function limitedSignup<T>(ctx: any, run: () => Promise<T>): Promise
 	return run();
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Support form limit (per IP, every attempt counts)
+// ---------------------------------------------------------------------------------------------------------------
+export const SUPPORT_WINDOW_MS = 60 * 60 * 1000;
+export const MAX_SUPPORT_PER_IP = 5;
+export const TOO_MANY_SUPPORT = 'You sent several messages already. Please try again in an hour.';
+export const supportLimiter = new AttemptLimiter(SUPPORT_WINDOW_MS);
+
+export async function limitedSupport<T>(ctx: any, run: () => Promise<T>): Promise<T> {
+	const ipKey = `ip:support:${clientIp(ctx)}`;
+	if (supportLimiter.count(ipKey) >= MAX_SUPPORT_PER_IP) {
+		throw new HttpException(TOO_MANY_SUPPORT, HttpStatus.TOO_MANY_REQUESTS);
+	}
+	supportLimiter.fail([ipKey]);
+	return run();
+}
+
 /** Browser origin check for websockets (CORS does not cover them). Production only: the origin must be FRONTEND_URL. */
 export function isWsOriginAllowed(origin: string | undefined): boolean {
 	if (!isProduction()) return true;
