@@ -8,6 +8,7 @@ import { ServiceRequestStatus, Urgency } from '../../libs/enums/service-request.
 import { Message } from '../../libs/enums/common.enum';
 import { T } from '../../libs/types/common';
 import { shapeIntoMongoObjectId } from '../../libs/config';
+import { assertValidDeadline } from './deadline';
 import { jobVisibilityFilter, loadViewer, quoteVisibilityFilter, withVisibility } from './service-request-access';
 
 @Injectable()
@@ -87,6 +88,8 @@ export class ServiceRequestService {
 					`A service request with the title "${input.reqTitle}" already exists and is currently active. Please choose a different title to avoid confusion.`,
 				);
 			}
+
+			assertValidDeadline(input.reqDeadline);
 
 			const serviceRequestData = {
 				reqTitle: input.reqTitle,
@@ -196,6 +199,7 @@ export class ServiceRequestService {
 			}
 
 			if (input.reqDeadline !== undefined) {
+				assertValidDeadline(input.reqDeadline);
 				updateData.reqDeadline = input.reqDeadline;
 			}
 
@@ -889,6 +893,8 @@ export class ServiceRequestService {
 			inProgress: statusCounts[ServiceRequestStatus.ACTIVE] || 0,
 			closed: (statusCounts[ServiceRequestStatus.CLOSED] || 0) + (statusCounts[ServiceRequestStatus.COMPLETED] || 0),
 			draft: statusCounts[ServiceRequestStatus.DRAFT] || 0,
+			completed: statusCounts[ServiceRequestStatus.COMPLETED] || 0,
+			cancelled: statusCounts[ServiceRequestStatus.CANCELLED] || 0,
 		};
 
 		return { list: normalizedList, metaCounter };

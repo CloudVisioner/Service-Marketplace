@@ -84,7 +84,7 @@ async function main() {
 				orgOwnerUserId: userId,
 				orgCountry: 'South Korea',
 				orgCity: extra.city || 'Seoul',
-				organizationDescription: `${orgName} (fake seed data).`,
+				organizationDescription: `${orgName} is a small team that cares about clear communication and on-time delivery.`,
 				orgVerified: true,
 				...(extra.org || {}),
 			},
@@ -97,15 +97,15 @@ async function main() {
 	// ---- 1 admin, 2 buyers, 5 providers ----
 	await makeAccount('admin_dev', 'admin@seed.test', 'ADMIN', null, null);
 	const buyers = [
-		await makeAccount('buyer1', 'buyer1@seed.test', 'BUYER', 'Seed Buyer Co 1', 'BUYER', { city: 'Seoul' }),
-		await makeAccount('buyer2', 'buyer2@seed.test', 'BUYER', 'Seed Buyer Co 2', 'BUYER', { city: 'Busan' }),
+		await makeAccount('buyer1', 'buyer1@seed.test', 'BUYER', 'Northgate Bakery & Cafe', 'BUYER', { city: 'Seoul' }),
+		await makeAccount('buyer2', 'buyer2@seed.test', 'BUYER', 'Linden Trade Supplies', 'BUYER', { city: 'Busan' }),
 	];
 	const providerDefs = [
-		['prov1', 'Seed Web Studio', 'IT_AND_SOFTWARE', 'WEB_APP_DEVELOPMENT', 'Seoul'],
-		['prov2', 'Seed Data Labs', 'IT_AND_SOFTWARE', 'DATA_AND_AI', 'Busan'],
-		['prov3', 'Seed Brand Agency', 'DESIGN_AND_CREATIVE', 'VISUAL_IDENTITY_AND_BRANDING', 'Seoul'],
-		['prov4', 'Seed Growth Marketing', 'MARKETING_AND_SALES', 'DIGITAL_MARKETING', 'Incheon'],
-		['prov5', 'Seed Legal Advisors', 'BUSINESS_SERVICES', 'FINANCIAL_AND_LEGAL', 'Daegu'],
+		['prov1', 'Alder Web Studio', 'IT_AND_SOFTWARE', 'WEB_APP_DEVELOPMENT', 'Seoul'],
+		['prov2', 'Fieldnote Data Labs', 'IT_AND_SOFTWARE', 'DATA_AND_AI', 'Busan'],
+		['prov3', 'Copperline Brand Agency', 'DESIGN_AND_CREATIVE', 'VISUAL_IDENTITY_AND_BRANDING', 'Seoul'],
+		['prov4', 'Brightside Growth Marketing', 'MARKETING_AND_SALES', 'DIGITAL_MARKETING', 'Incheon'],
+		['prov5', 'Fairmont Legal Advisors', 'BUSINESS_SERVICES', 'FINANCIAL_AND_LEGAL', 'Daegu'],
 	];
 	const providers: Array<{ userId: any; orgId: any }> = [];
 	for (const [nick, name, cat, sub, city] of providerDefs) {
@@ -120,16 +120,16 @@ async function main() {
 	// ---- jobs in every status ----
 	const jobDefs: Array<[number, string, string, string, string, string, number]> = [
 		// [buyer index, title, status, category, sub, budget, deadline days]
-		[0, 'Seed job: company website', 'OPEN', 'IT_AND_SOFTWARE', 'WEB_APP_DEVELOPMENT', '$3,000 - $5,000', 30],
-		[0, 'Seed job: sales dashboard with AI', 'OPEN', 'IT_AND_SOFTWARE', 'DATA_AND_AI', '$5,000 - $10,000', 45],
-		[1, 'Seed job: new logo and brand guide', 'OPEN', 'DESIGN_AND_CREATIVE', 'VISUAL_IDENTITY_AND_BRANDING', '$1,000 - $2,000', 20],
-		[0, 'Seed job: draft marketing plan', 'DRAFT', 'MARKETING_AND_SALES', 'DIGITAL_MARKETING', '$2,000 - $3,000', 40],
-		[1, 'Seed job: contract review (in work)', 'ACTIVE', 'BUSINESS_SERVICES', 'FINANCIAL_AND_LEGAL', '$1,000 - $2,000', 15],
-		[1, 'Seed job: mobile landing page (done)', 'COMPLETED', 'IT_AND_SOFTWARE', 'WEB_APP_DEVELOPMENT', '$2,000 - $3,000', -5],
-		[0, 'Seed job: social campaign (closed)', 'CLOSED', 'MARKETING_AND_SALES', 'DIGITAL_MARKETING', '$1,000 - $2,000', -20],
-		[1, 'Seed job: translation, cancelled', 'CANCELLED', 'BUSINESS_SERVICES', 'ADMIN_AND_VIRTUAL_SUPPORT', '$500 - $1,000', 10],
-		[0, 'Seed job: video intro (work started)', 'ACTIVE', 'DESIGN_AND_CREATIVE', 'MOTION_AND_VIDEO', '$1,000 - $2,000', 25],
-		[1, 'Seed job: data cleanup (delivered)', 'ACTIVE', 'IT_AND_SOFTWARE', 'DATA_AND_AI', '$1,000 - $2,000', 12],
+		[0, 'Website for a neighbourhood bakery', 'OPEN', 'IT_AND_SOFTWARE', 'WEB_APP_DEVELOPMENT', '$3,000 - $5,000', 30],
+		[0, 'Sales dashboard for our online shop', 'OPEN', 'IT_AND_SOFTWARE', 'DATA_AND_AI', '$5,000 - $10,000', 45],
+		[1, 'New logo and brand guide for our shop', 'OPEN', 'DESIGN_AND_CREATIVE', 'VISUAL_IDENTITY_AND_BRANDING', '$1,000 - $2,000', 20],
+		[0, 'Marketing plan for the spring season', 'DRAFT', 'MARKETING_AND_SALES', 'DIGITAL_MARKETING', '$2,000 - $3,000', 40],
+		[1, 'Review of a supplier contract', 'ACTIVE', 'BUSINESS_SERVICES', 'FINANCIAL_AND_LEGAL', '$1,000 - $2,000', 15],
+		[1, 'Mobile landing page for a product launch', 'COMPLETED', 'IT_AND_SOFTWARE', 'WEB_APP_DEVELOPMENT', '$2,000 - $3,000', -5],
+		[0, 'Instagram campaign for the bakery', 'CLOSED', 'MARKETING_AND_SALES', 'DIGITAL_MARKETING', '$1,000 - $2,000', -20],
+		[1, 'Translation of our price list into German', 'CANCELLED', 'BUSINESS_SERVICES', 'ADMIN_AND_VIRTUAL_SUPPORT', '$500 - $1,000', 10],
+		[0, 'Intro video for cafe launch', 'ACTIVE', 'DESIGN_AND_CREATIVE', 'MOTION_AND_VIDEO', '$1,000 - $2,000', 25],
+		[1, 'Clean up our customer spreadsheet', 'ACTIVE', 'IT_AND_SOFTWARE', 'DATA_AND_AI', '$1,000 - $2,000', 12],
 	];
 	const jobs: Record<string, any> = {};
 	for (const [b, title, status, cat, sub, budget, days] of jobDefs) {
@@ -139,7 +139,7 @@ async function main() {
 			{ reqTitle: title },
 			{
 				reqTitle: title,
-				reqDescription: `${title}. This is fake seed data for local development.`,
+				reqDescription: `${title}. Looking for a reliable provider with a clear quote and a realistic timeline.`,
 				reqBuyerOrgId: buyer.orgId,
 				reqCreatedByUserId: buyer.userId,
 				reqStatus: status,
@@ -171,7 +171,7 @@ async function main() {
 				quoteServiceReqId: reqId,
 				quoteProviderOrgId: prov.orgId,
 				quoteCreatedByUserId: prov.userId,
-				quoteMessage: `${msg} (fake seed data)`,
+				quoteMessage: msg,
 				quoteStatus: status,
 				quoteAmount: amount,
 				quoteValidUntil: inDays(validDays),
@@ -182,18 +182,18 @@ async function main() {
 		);
 		return { id, prov, amount, reqId };
 	}
-	await quote('Seed job: company website', 0, 'PENDING', 4200, 14, 'We build it in 4 weeks.');
-	await quote('Seed job: company website', 1, 'PENDING', 3800, 10, 'Fast and simple site.');
-	await quote('Seed job: sales dashboard with AI', 1, 'PENDING', 7500, 21, 'Dashboard with a forecast model.');
-	await quote('Seed job: sales dashboard with AI', 0, 'EXPIRED', 8200, -3, 'Offer ended already.');
-	await quote('Seed job: new logo and brand guide', 2, 'PENDING', 1500, 7, 'Three logo ideas, one guide.');
-	await quote('Seed job: new logo and brand guide', 3, 'CANCELLED', 1200, 7, 'Cancelled by us.');
-	const accepted = await quote('Seed job: contract review (in work)', 4, 'ACCEPTED', 1400, 30, 'Review in 5 days.');
-	await quote('Seed job: contract review (in work)', 2, 'REJECTED', 1100, 30, 'Not chosen.');
-	const doneQuote = await quote('Seed job: mobile landing page (done)', 0, 'ACCEPTED', 2500, -5, 'Landing page in 2 weeks.');
-	const closedQuote = await quote('Seed job: social campaign (closed)', 3, 'ACCEPTED', 1800, -20, 'Four weeks of posts.');
-	const startedQuote = await quote('Seed job: video intro (work started)', 2, 'ACCEPTED', 1600, 30, 'Thirty second intro video.');
-	const deliveredQuote = await quote('Seed job: data cleanup (delivered)', 1, 'ACCEPTED', 1300, 30, 'Clean and de-duplicate the data.');
+	await quote('Website for a neighbourhood bakery', 0, 'PENDING', 4200, 14, 'We build it in 4 weeks.');
+	await quote('Website for a neighbourhood bakery', 1, 'PENDING', 3800, 10, 'Fast and simple site.');
+	await quote('Sales dashboard for our online shop', 1, 'PENDING', 7500, 21, 'Dashboard with a forecast model.');
+	await quote('Sales dashboard for our online shop', 0, 'EXPIRED', 8200, -3, 'Offer ended already.');
+	await quote('New logo and brand guide for our shop', 2, 'PENDING', 1500, 7, 'Three logo ideas, one guide.');
+	await quote('New logo and brand guide for our shop', 3, 'CANCELLED', 1200, 7, 'Cancelled by us.');
+	const accepted = await quote('Review of a supplier contract', 4, 'ACCEPTED', 1400, 30, 'Review in 5 days.');
+	await quote('Review of a supplier contract', 2, 'REJECTED', 1100, 30, 'Not chosen.');
+	const doneQuote = await quote('Mobile landing page for a product launch', 0, 'ACCEPTED', 2500, -5, 'Landing page in 2 weeks.');
+	const closedQuote = await quote('Instagram campaign for the bakery', 3, 'ACCEPTED', 1800, -20, 'Four weeks of posts.');
+	const startedQuote = await quote('Intro video for cafe launch', 2, 'ACCEPTED', 1600, 30, 'Thirty second intro video.');
+	const deliveredQuote = await quote('Clean up our customer spreadsheet', 1, 'ACCEPTED', 1300, 30, 'Clean and de-duplicate the data.');
 
 	// ---- orders for the accepted quotes ----
 	async function order(q: any, buyerIdx: number, status: string) {

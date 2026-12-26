@@ -95,6 +95,12 @@ export class ServiceRequestMeta {
 
 	@Field(() => Int)
 	draft: number;
+
+	@Field(() => Int)
+	completed: number;
+
+	@Field(() => Int)
+	cancelled: number;
 }
 
 @ObjectType()

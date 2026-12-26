@@ -195,7 +195,7 @@ export function validateExtraction(raw: Record<string, unknown> | null, today: s
 
 	if (typeof r.deadline === 'string' && isIsoDate(r.deadline.trim())) {
 		const d = r.deadline.trim();
-		if (d >= today && d <= addYears(today, 3)) fields.deadline = d;
+		if (d >= today && d <= addYears(today, 2)) fields.deadline = d;
 	}
 
 	if (typeof r.urgency === 'string') {
