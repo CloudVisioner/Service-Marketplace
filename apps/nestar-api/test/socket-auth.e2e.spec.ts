@@ -1,6 +1,6 @@
 /**
  * Websocket login (task 7B): the login token is sent in the FIRST MESSAGE, never in the URL.
- * No valid token within 5 seconds = the server closes the connection (code 4401).
+ * A connection without a token gets nothing. A wrong token closes with 4401. There is no public chat room.
  *
  * Runs only on a database whose name ends with "_test" (it DROPS that database). Run: npm run test:access
  */
@@ -15,7 +15,7 @@ import { AppModule } from '../src/app.module';
 import { createValidationPipe } from '../src/validation-pipe';
 import { getMongoConfig } from '../src/database/mongo-config';
 import UserSchema from '../src/schemas/User.model';
-import { SocketGateway, WS_AUTH_TIMEOUT_MS, WS_CLOSE_UNAUTHORIZED } from '../src/socket/socket.gateway';
+import { SocketGateway, WS_CLOSE_UNAUTHORIZED } from '../src/socket/socket.gateway';
 
 const PASSWORD = 'Test1234';
 let app: INestApplication;
@@ -103,23 +103,17 @@ afterAll(async () => {
 });
 
 describe('websocket login', () => {
-	it('closes a connection that sends no valid token within 5 seconds (also when the token is only in the URL)', async () => {
-		expect(WS_AUTH_TIMEOUT_MS).toBe(5000);
+	it('keeps a guest connected, not logged in (a token in the URL does not log in)', async () => {
 		const noToken = await connect();
 		const tokenInUrl = await connect(`${baseUrl}/?token=${encodeURIComponent(token.wsA)}`); // the old way: must NOT log in
-		const loggedIn = await login('wsA');
-		const started = Date.now();
 
-		await sleep(4000);
-		expect(isOpen(noToken)).toBe(true); // still inside the 5 seconds
-		expect(isOpen(loggedIn)).toBe(true);
-
-		expect(await noToken.closed).toBe(WS_CLOSE_UNAUTHORIZED);
-		expect(await tokenInUrl.closed).toBe(WS_CLOSE_UNAUTHORIZED);
-		expect(Date.now() - started).toBeGreaterThanOrEqual(900);
-		expect(tokenInUrl.events).toEqual([]); // got nothing: no 'authenticated', no history
-		await sleep(300);
-		expect(isOpen(loggedIn)).toBe(true); // a logged-in connection is not closed by the timer
+		await sleep(5500); // longer than the old 5 second limit
+		for (const guest of [noToken, tokenInUrl]) {
+			expect(isOpen(guest)).toBe(true);
+			expect(has(guest, 'authenticated')).toBe(false);
+			expect(guest.events).toEqual([]); // no history, nothing
+			guest.ws.close();
+		}
 	}, 20000);
 
 	it('closes at once on a wrong, empty or damaged token', async () => {
@@ -144,30 +138,16 @@ describe('websocket login', () => {
 	});
 });
 
-describe('chat still works after the new login', () => {
-	it('logged-in users get each other\'s messages; late joiners get the history', async () => {
+describe('there is no public room', () => {
+	it('a "message" sent on the socket reaches nobody', async () => {
 		const a = await login('wsA');
 		const b = await login('wsB');
-		send(a, 'message', 'hello from A');
-		expect(await waitFor(() => b.events.some((e) => e.event === 'message' && e.text === 'hello from A'))).toBe(true);
-		expect(await waitFor(() => a.events.some((e) => e.event === 'message' && e.text === 'hello from A'))).toBe(true);
-		expect(b.events.find((e) => e.event === 'info' && e.action === 'joined')).toBeTruthy();
-
-		const late = await login('wsB');
-		expect(await waitFor(() => late.events.some((e) => e.event === 'getMessages'))).toBe(true);
-		const history = late.events.find((e) => e.event === 'getMessages');
-		expect(history.list.map((m: any) => m.text)).toContain('hello from A');
-	});
-
-	it('a connection that is not logged in cannot chat, and hears nothing', async () => {
 		const guest = await connect();
-		const a = await login('wsA');
-		send(guest, 'message', 'guest spam');
-		send(a, 'message', 'secret-ish message');
-		await sleep(400);
-		expect(a.events.some((e) => e.text === 'guest spam')).toBe(false);
-		expect(guest.events.some((e) => e.event === 'message')).toBe(false); // no broadcast to a guest
-		expect(guest.events.some((e) => e.event === 'info')).toBe(false);
+		send(guest, 'message', 'hello from a guest');
+		send(a, 'message', 'hello from A');
+		await sleep(500);
+		for (const c of [b, guest]) expect(JSON.stringify(c.events)).not.toContain('hello');
+		expect(b.events.some((e) => e.event === 'info')).toBe(false); // nobody is told who else is online
 		guest.ws.close();
 	});
 
@@ -180,17 +160,20 @@ describe('chat still works after the new login', () => {
 		expect(a.events.filter((e) => e.event === 'authenticated').length).toBe(before);
 	});
 
-	it('live notifications reach only the right logged-in user', async () => {
+	it('pushes reach only the right logged-in user', async () => {
 		const a = await login('wsA');
 		const b = await login('wsB');
 		const guest = await connect();
 		app.get(SocketGateway).emitNotification(userIds.wsA, {
 			_id: 'n1', type: 'QUOTE_SENT', message: 'hi', read: false, createdAt: new Date(),
 		});
-		expect(await waitFor(() => has(a, 'notification'))).toBe(true);
+		app.get(SocketGateway).emitToUser(userIds.wsA, { event: 'chat', quoteId: 'q1' });
+		expect(await waitFor(() => has(a, 'notification') && has(a, 'chat'))).toBe(true);
 		await sleep(300);
-		expect(has(b, 'notification')).toBe(false);
-		expect(has(guest, 'notification')).toBe(false);
+		for (const c of [b, guest]) {
+			expect(has(c, 'notification')).toBe(false);
+			expect(has(c, 'chat')).toBe(false);
+		}
 		guest.ws.close();
 	});
 });
