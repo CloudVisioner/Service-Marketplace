@@ -75,8 +75,8 @@ export class Organization {
 	@Field(() => Number)
 	orgResponseTimeAvg: number;
 
-	@Field(() => Boolean)
-	orgVerified: boolean;
+	@Field(() => Boolean, { nullable: true })
+	isDemo?: boolean;
 
 	@Field(() => [String])
 	orgSkills: string[];
@@ -215,6 +215,9 @@ export class Organization {
 
 	@Field(() => String, { nullable: true })
 	myComment?: string;
+
+	@Field(() => Boolean, { nullable: true })
+	canRate?: boolean; // the logged-in user may rate or change their rating (getProviderDetail)
 }
 
 @ObjectType()

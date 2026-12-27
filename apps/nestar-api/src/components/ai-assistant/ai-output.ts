@@ -135,7 +135,6 @@ export interface ProviderSummary {
 	hourlyRate?: number;
 	minProjectSize?: number;
 	rating?: number;
-	verified?: boolean;
 	completedProjects?: number;
 }
 

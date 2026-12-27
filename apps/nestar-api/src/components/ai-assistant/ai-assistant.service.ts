@@ -198,7 +198,7 @@ export class AiAssistantService {
 		}
 		return this.orgModel
 			.find({ $and: and })
-			.sort({ orgAverageRating: -1, orgVerified: -1, orgTotalProjects: -1, _id: 1 })
+			.sort({ orgAverageRating: -1, orgTotalProjects: -1, _id: 1 })
 			.limit(10)
 			.lean()
 			.exec();
@@ -221,7 +221,6 @@ function toSummary(o: any): ProviderSummary {
 		hourlyRate: o.organizationHourlyRate || undefined,
 		minProjectSize: o.minProjectSize || undefined,
 		rating: o.orgAverageRating > 0 ? o.orgAverageRating : undefined,
-		verified: !!o.orgVerified,
 		completedProjects: o.orgTotalProjects || undefined,
 	};
 }

@@ -219,6 +219,37 @@ describe('sandboxes cannot see or touch each other', () => {
 		expect(await error(CREATE_QUOTE, quote(String(real._id)), pa.token)).toBe('Service request not found.');
 	});
 
+	it('the demo buyer has completed orders waiting for a rating; rating clears them', async () => {
+		const v = await visit('BUYER');
+		const MINE = 'query($i:OrderInquiry!){getMyOrders(input:$i){list{canRate orderStatus orderProviderOrgId}}}';
+		const open = async () => (await ok(MINE, { i: { page: 1, limit: 100 } }, v.token)).list.filter((o: any) => o.canRate);
+		const before = await open();
+		expect(before).toHaveLength(2);
+		expect(before.every((o: any) => o.orderStatus === 'COMPLETED')).toBe(true);
+		const profile = (id: string) => ok('query($id:String!){getProviderDetail(orgId:$id){canRate myRating}}', { id }, v.token);
+		expect(await profile(before[0].orderProviderOrgId)).toMatchObject({ canRate: true, myRating: null });
+		await ok(REVIEW, { i: { orgId: before[0].orderProviderOrgId, rating: 4, comment: 'Fine' } }, v.token);
+		expect(await profile(before[0].orderProviderOrgId)).toMatchObject({ canRate: true, myRating: 4 });
+		expect(await open()).toHaveLength(1);
+		const seller = await visit('PROVIDER');
+		expect((await ok(MINE, { i: { page: 1, limit: 100 } }, seller.token)).list.some((o: any) => o.canRate)).toBe(false);
+	});
+
+	it('a demo visitor can rate any demo company at once; the review stays in the sandbox', async () => {
+		const v = await visit('BUYER');
+		const DETAIL = 'query($id:String!){getProviderDetail(orgId:$id){canRate reviewsCount orgReviews{comment authorName}}}';
+		const list = await ok('query($i:ProviderSortInput!){getProvidersSorted(input:$i){list{_id organizationName}}}', { i: { sortBy: 'rating', page: 1, limit: 100 } }, v.token);
+		const id = list.list.find((o: any) => o.organizationName.startsWith('Jeju'))._id;
+		const before = await ok(DETAIL, { id }, v.token);
+		expect(before.canRate).toBe(true);
+		await ok(REVIEW, { i: { orgId: id, rating: 5, comment: 'Tried in the demo' } }, v.token);
+		const after = await ok(DETAIL, { id }, v.token);
+		expect(after.reviewsCount).toBe(before.reviewsCount + 1);
+		expect(after.orgReviews[0]).toMatchObject({ comment: 'Tried in the demo', authorName: expect.stringContaining('Maru') });
+		const other = await visit('BUYER');
+		expect((await ok(DETAIL, { id }, other.token)).orgReviews.map((r: any) => r.comment)).not.toContain('Tried in the demo');
+	});
+
 	it('orders and other people order ids', async () => {
 		const mine = (await orders(a)).map((o) => o._id);
 		const theirs = (await orders(b)).map((o) => o._id);

@@ -60,6 +60,9 @@ export class Order {
 
 	@Field(() => Boolean, { nullable: true })
 	isDemo?: boolean;
+
+	@Field(() => Boolean, { nullable: true })
+	canRate?: boolean; // completed, bought by the viewer, provider not rated yet
 }
 
 @ObjectType()

@@ -43,12 +43,6 @@ const OrganizationSchema = new Schema(
 			required: true,
 		},
 
-		orgVerified: {
-			type: Boolean,
-			default: false,
-			required: true,
-		},
-
 		orgSkills: {
 			type: [String],
 			default: [],

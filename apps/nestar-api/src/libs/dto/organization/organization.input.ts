@@ -232,11 +232,6 @@ export class ProviderSortInput {
 	@IsOptional()
 	@Field(() => [SubCategory], { nullable: true })
 	subCategories?: SubCategory[];
-
-	/** true = only verified organizations */
-	@IsOptional()
-	@Field(() => Boolean, { nullable: true })
-	verifiedOnly?: boolean;
 }
 
 /**

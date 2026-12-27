@@ -47,7 +47,6 @@ export const GET_PROVIDER_DETAIL = gql`
       orgTotalLikes
       orgTotalViews
       orgResponseTimeAvg
-      orgVerified
       orgSkills
       establishmentYear
       minProjectSize
@@ -101,7 +100,6 @@ export const GET_PROVIDERS_SORTED = gql`
         orgTotalLikes
         orgTotalViews
         orgResponseTimeAvg
-        orgVerified
         orgSkills
         establishmentYear
         minProjectSize

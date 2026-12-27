@@ -146,7 +146,7 @@ const sharedIds = (key: string): Ids => ({ userId: oid(`user:${key}`), orgId: oi
 const website = (key: string) => `https://${key}.example.com`;
 
 const providerOrg = (p: Provider, site: string) => ({
-	organizationName: p.name, orgType: 'SERVICE_PROVIDER', orgStatus: 'ACTIVE', orgVerified: true,
+	organizationName: p.name, orgType: 'SERVICE_PROVIDER', orgStatus: 'ACTIVE',
 	orgCountry: p.country, orgCity: p.city, categoryId: [p.cat], subCategory: p.subs, orgSkills: p.skills,
 	organizationDescription: p.bio.split('. ')[0].replace(/\.?$/, '.'), bio: p.bio,
 	organizationHourlyRate: p.rate, minProjectSize: p.min, organizationTeamSize: p.team, establishmentYear: p.since,
@@ -320,7 +320,8 @@ function sandboxTemplate(b: ReturnType<typeof builder>, me: Ids, mine: Ids) {
 	step('delivered', 'Website speed and mobile fixes', 'ACTIVE', 'ACCEPTED', 'DELIVERED', 900, 27, 8);
 	// completed and not yet reviewed, so the visitor can write a review
 	step('done', 'New website for our shop', 'COMPLETED', 'ACCEPTED', 'COMPLETED', 3600, 95, -40);
-	step('closed', 'Gift card page', 'CLOSED', 'ACCEPTED', 'COMPLETED', 1200, 140, -90);
+	// already reviewed, so the page also shows what a saved review looks like
+	b.review(b.order(b.quote(b.job('closed', me, 'Gift card page', 'CLOSED', IT, WEB, 1500, 140, -90), seorak, 'ACCEPTED', 1200, 139), 'COMPLETED'), me, seorak, 0, 100);
 	step('cancelled', 'Delivery tracking page', 'CANCELLED', 'CANCELLED', 'CANCELLED', 1700, 66, -10);
 
 	// finished with a shared company and not reviewed, so its profile can be reviewed too

@@ -85,7 +85,6 @@ async function main() {
 				orgCountry: 'South Korea',
 				orgCity: extra.city || 'Seoul',
 				organizationDescription: `${orgName} is a small team that cares about clear communication and on-time delivery.`,
-				orgVerified: true,
 				...(extra.org || {}),
 			},
 			'orgs',

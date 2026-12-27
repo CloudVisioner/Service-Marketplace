@@ -1,4 +1,5 @@
 import { containsText } from '../../libs/search';
+import { markUnrated } from '../../libs/rating-access';
 import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model, ObjectId } from 'mongoose';
@@ -60,6 +61,7 @@ export class OrderService {
 			])
 			.exec();
 
+		await markUnrated(this.orderModel.db, viewer.userId, result[0]?.list || []);
 		return result[0] || { list: [], metaCounter: [{ total: 0 }] };
 	}
 
@@ -72,6 +74,7 @@ export class OrderService {
 		if (!result.length) {
 			throw new NotFoundException(Message.NO_DATA_FOUND);
 		}
+		await markUnrated(this.orderModel.db, viewer.userId, result);
 		return result[0];
 	}
 
@@ -87,13 +90,15 @@ export class OrderService {
 
 	/** Buyer: DELIVERED -> COMPLETED. The job becomes COMPLETED too. */
 	public async completeOrder(orderId: ObjectId, userId: ObjectId): Promise<Order> {
-		return this.changeStatus(orderId, userId, 'BUYER', OrderStatus.DELIVERED, OrderStatus.COMPLETED, async (order, session) => {
+		const done = await this.changeStatus(orderId, userId, 'BUYER', OrderStatus.DELIVERED, OrderStatus.COMPLETED, async (order, session) => {
 			await this.serviceRequestModel.updateOne(
 				{ _id: order.orderServiceReqId, reqStatus: ServiceRequestStatus.ACTIVE },
 				{ reqStatus: ServiceRequestStatus.COMPLETED },
 				{ session },
 			);
 		});
+		await markUnrated(this.orderModel.db, shapeIntoMongoObjectId(userId), [done]); // the page asks for a rating right away
+		return done;
 	}
 
 	/** Buyer: NEW -> CANCELLED, only before the provider starts. The job stays closed (CANCELLED), it is not reopened. */

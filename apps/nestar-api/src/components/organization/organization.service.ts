@@ -14,6 +14,7 @@ import { LikeGroup } from '../../libs/enums/like.enum';
 import { OrganizationStatus, OrganizationType } from '../../libs/enums/organization.enum';
 import { UserRole } from '../../libs/enums/user.enum';
 import { currentSandbox } from '../../demo/sandbox-context';
+import { finishedOrderWith, freeToRate } from '../../libs/rating-access';
 
 const isSharedForSandbox = (org: any) => !!currentSandbox() && !!org.isDemo && !org.demoSandboxId;
 
@@ -190,10 +191,6 @@ export class OrganizationService {
 			org.orgResponseTimeAvg = 0;
 		} else {
 			org.orgResponseTimeAvg = typeof org.orgResponseTimeAvg === 'number' ? org.orgResponseTimeAvg : 0;
-		}
-
-		if (org.orgVerified === undefined || org.orgVerified === null) {
-			org.orgVerified = false;
 		}
 
 		// Handle nullable rating/likes/views fields - ensure they're numbers or null
@@ -718,6 +715,7 @@ export class OrganizationService {
 			org.organizationEmail = null;
 			org.organizationPhoneNumber = null;
 			org.myRating = null;
+			org.canRate = false;
 		} else {
 			// Get user's rating for this organization
 			const userRating = await this.ratingModel.findOne({
@@ -726,6 +724,12 @@ export class OrganizationService {
 			}).exec();
 			org.myRating = userRating ? userRating.rating : null;
 			org.myComment = userRating?.comment || null;
+			// The same rules as rateOrganization, so the page offers stars only when saving will work.
+			org.canRate =
+				!(org.isDemo && !currentSandbox()) &&
+				String(org.orgOwnerUserId) !== String(userId) &&
+				!userRating?.isHidden &&
+				(freeToRate(org) || !!(await finishedOrderWith(this.ratingModel.db, shapeIntoMongoObjectId(userId), orgIdObj)));
 		}
 
 		org.orgReviews = await this.getReviews(orgIdObj);
@@ -738,12 +742,16 @@ export class OrganizationService {
 	private async getReviews(orgId: any): Promise<any[]> {
 		return this.ratingModel
 			.aggregate([
-				{ $match: { orgId, isHidden: { $ne: true }, orderId: { $exists: true }, comment: { $exists: true, $ne: '' } } },
+				{ $match: { orgId, isHidden: { $ne: true }, comment: { $exists: true, $ne: '' } } },
+				// A review belongs to an order. Only a demo sandbox's own reviews may be without one.
+				{ $match: { $or: [{ orderId: { $exists: true } }, ...(currentSandbox() ? [{ demoSandboxId: currentSandbox() }] : [])] } },
 				{ $sort: { createdAt: -1 } },
 				{ $limit: 10 },
 				{ $lookup: { from: 'orders', localField: 'orderId', foreignField: '_id', as: 'order' } },
-				{ $unwind: '$order' },
-				{ $match: { 'order.orderStatus': 'COMPLETED' } },
+				{ $unwind: { path: '$order', preserveNullAndEmptyArrays: true } },
+				{ $match: { $or: [{ orderId: { $exists: false } }, { 'order.orderStatus': 'COMPLETED' }] } },
+				// The reviewer's company: from the order, or without one the company the reviewer owns.
+				{ $lookup: { from: 'organizations', localField: 'userId', foreignField: 'orgOwnerUserId', as: 'own' } },
 				{ $lookup: { from: 'organizations', localField: 'order.orderBuyerOrgId', foreignField: '_id', as: 'buyer' } },
 				{ $lookup: { from: 'serviceRequests', localField: 'order.orderServiceReqId', foreignField: '_id', as: 'job' } },
 				{
@@ -752,7 +760,7 @@ export class OrganizationService {
 						rating: 1,
 						comment: 1,
 						createdAt: 1,
-						authorName: { $first: '$buyer.organizationName' },
+						authorName: { $ifNull: [{ $first: '$buyer.organizationName' }, { $first: '$own.organizationName' }] },
 						projectTitle: { $first: '$job.reqTitle' },
 					},
 				},
@@ -782,10 +790,6 @@ export class OrganizationService {
 		}
 		if (input.subCategories && input.subCategories.length > 0) {
 			match.subCategory = { $in: input.subCategories };
-		}
-
-		if (input.verifiedOnly) {
-			match.orgVerified = true;
 		}
 
 		// Conditions that each need an "$or" go into one "$and" list, so they do not overwrite each other.
@@ -937,7 +941,6 @@ export class OrganizationService {
 		const fieldsToUnset = [
 			'orgTotalProjects',
 			'orgResponseTimeAvg',
-			'orgVerified',
 			'orgSkills',
 			'orgAverageRating',
 			'orgTotalLikes',
@@ -1249,7 +1252,6 @@ export class OrganizationService {
 				// MongoDB will NOT save undefined fields, preventing default values from being applied
 				orgTotalProjects: undefined,
 				orgResponseTimeAvg: undefined,
-				orgVerified: undefined,
 				orgSkills: undefined,
 				orgAverageRating: undefined,
 				orgTotalLikes: undefined,
@@ -1285,7 +1287,6 @@ export class OrganizationService {
 					$unset: {
 						orgTotalProjects: '',
 						orgResponseTimeAvg: '',
-						orgVerified: '',
 						orgSkills: '',
 						orgAverageRating: '',
 						orgTotalLikes: '',
@@ -1462,11 +1463,8 @@ export class OrganizationService {
 		// Demo companies can be reviewed only from inside a sandbox.
 		if ((org as any).isDemo && !currentSandbox()) throw new BadRequestException('Demo companies cannot be rated.');
 		if (String(org.orgOwnerUserId) === String(userIdObj)) throw new BadRequestException('You cannot rate your own company.');
-		const db = this.ratingModel.db;
-		const myOrgIds = (await db.collection('organizations').find({ orgOwnerUserId: userIdObj }, { projection: { _id: 1 } }).toArray()).map((o) => o._id);
-		// The newest completed order is the one the review is about.
-		const finished: any = await db.collection('orders').findOne({ orderProviderOrgId: orgIdObj, orderBuyerOrgId: { $in: myOrgIds }, orderStatus: 'COMPLETED' }, { sort: { createdAt: -1 } });
-		if (!finished) throw new BadRequestException('You can rate a company after a completed order with it.');
+		const finished = await finishedOrderWith(this.ratingModel.db, userIdObj, orgIdObj);
+		if (!finished && !freeToRate(org)) throw new BadRequestException('You can rate a company after a completed order with it.');
 
 		try {
 			// Check if user already rated this organization
@@ -1503,7 +1501,7 @@ export class OrganizationService {
 					// Update the rating
 					existingRating.rating = rating;
 					if (comment !== undefined) existingRating.comment = comment.trim();
-					existingRating.orderId = finished._id;
+					existingRating.orderId = finished?._id;
 					await existingRating.save();
 				}
 			} else {
@@ -1516,7 +1514,7 @@ export class OrganizationService {
 					userId: userIdObj,
 					orgId: orgIdObj,
 					rating: rating,
-					orderId: finished._id,
+					...(finished && { orderId: finished._id }),
 					...(comment !== undefined && { comment: comment.trim() }),
 				});
 			}
