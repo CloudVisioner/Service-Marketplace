@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "outDir": "./dist/seed", "rootDir": ".", "declaration": false, "incremental": false },
+  "include": ["scripts/seed-showcase.ts", "scripts/create-admin.ts"]
+}
