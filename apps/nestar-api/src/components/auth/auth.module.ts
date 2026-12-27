@@ -4,14 +4,14 @@ import {JwtModule} from '@nestjs/jwt'
 import {HttpModule} from '@nestjs/axios'
 import { MongooseModule } from '@nestjs/mongoose';
 import UserSchema from '../../schemas/User.model';
+import { getJwtSecret } from './jwt-secret';
 
 @Module({
 	imports: [
 		HttpModule,
-		JwtModule.register({
-			secret: `${process.env.SECRET_TOKEN}`,
-			signOptions: {expiresIn: '30d'},
-
+		// A factory runs at startup, after .env is loaded, so a missing secret stops the app there.
+		JwtModule.registerAsync({
+			useFactory: () => ({ secret: getJwtSecret(), signOptions: { expiresIn: '30d' } }),
 		}),
 		MongooseModule.forFeature([{ name: 'User', schema: UserSchema }]),
 	],
