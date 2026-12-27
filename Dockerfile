@@ -16,7 +16,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
-RUN npx nest build nestar-api && npx nest build nestar-batch
+RUN npx nest build nestar-api && npx nest build nestar-batch && npx tsc -p tsconfig.seed.json
 
 # 3) small final image: prod packages + compiled code, runs as the non-root "node" user
 FROM node:${NODE_VERSION}-alpine AS runtime

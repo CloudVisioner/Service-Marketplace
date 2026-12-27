@@ -33,6 +33,7 @@ services:
       - .env
     environment:
       NODE_ENV: development
+      DEMO_MODE: "true"
     ports:
       - "4001:3010"
     volumes:
@@ -54,6 +55,7 @@ services:
       - .env
     environment:
       NODE_ENV: development
+      DEMO_MODE: "true"
     ports:
       - "4002:3008"
     volumes:
