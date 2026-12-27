@@ -1,23 +1,8 @@
 /**
- * Seeds 6 real articles into the LOCAL dev database through the real admin API
- * (adminLogin + createArticle + publish). It refuses to run against anything but localhost.
- *
- *   node backend/scripts/seed-articles.mjs
- *
- * Needs the local API (docker compose up) and the dev admin from `npm run seed:dev`.
- * The admin password is read from SEED_ADMIN_PASSWORD (default: the documented local dev password).
- * Covers are our own photos from frontend/public/images (the frontend serves them).
+ * The 6 starter articles (English). The web app holds their Korean text, matched by the English title
+ * (frontend/libs/i18n/content-ko.ts): change a title here and there together.
  */
-const API = process.env.SEED_API_URL || 'http://localhost:4001/graphql';
-const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL || 'admin@seed.test';
-const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || 'Dev12345';
-
-if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(API)) {
-	console.error('Refusing to run: this seed only works against a LOCAL api (localhost).');
-	process.exit(1);
-}
-
-const ARTICLES = [
+export const ARTICLES = [
 	{
 		title: 'How to write a job request that gets good quotes',
 		slug: 'how-to-write-a-job-request-that-gets-good-quotes',
@@ -346,54 +331,3 @@ const ARTICLES = [
 `,
 	},
 ];
-
-async function gql(query, variables, token) {
-	const res = await fetch(API, {
-		method: 'POST',
-		headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
-		body: JSON.stringify({ query, variables }),
-	});
-	const json = await res.json();
-	if (json.errors) throw new Error(json.errors.map((e) => e.message).join('; '));
-	return json.data;
-}
-
-const words = (html) => html.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
-
-const login = await gql(
-	`mutation($input: AdminLoginInput!){ adminLogin(input:$input){ token } }`,
-	{ input: { userEmail: ADMIN_EMAIL, password: ADMIN_PASSWORD } },
-);
-const token = login.adminLogin.token;
-
-for (const a of ARTICLES) {
-	let exists = false;
-	try {
-		await gql(`query($slug:String!){ getArticleBySlug(slug:$slug){ _id } }`, { slug: a.slug });
-		exists = true;
-	} catch {
-		/* not found: create it */
-	}
-	if (exists) {
-		console.log(`skip (already there): ${a.slug}`);
-		continue;
-	}
-	await gql(
-		`mutation($input: CreateArticleInput!){ createArticle(input:$input){ _id slug status } }`,
-		{
-			input: {
-				title: a.title,
-				slug: a.slug,
-				shortDescription: a.shortDescription,
-				body: a.body.trim(),
-				thumbnail: a.cover,
-				articleCoverImage: a.cover,
-				tags: a.tags,
-				status: 'PUBLISHED',
-				publishedAt: a.publishedAt,
-			},
-		},
-		token,
-	);
-	console.log(`created: ${a.slug} (${words(a.body)} words)`);
-}
