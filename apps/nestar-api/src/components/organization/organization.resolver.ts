@@ -1,3 +1,4 @@
+import { WithoutGuard } from '../auth/guards/without.guard';
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { UseGuards, BadRequestException } from '@nestjs/common';
 import { OrganizationService } from './organization.service';
@@ -105,6 +106,7 @@ export class OrganizationResolver {
 	}
 
 	// 2. Get Provider Detail (Public - No Auth Required, but shows contact info if logged in)
+	@UseGuards(WithoutGuard) // without it @AuthUser is always empty, also for logged-in users
 	@Query(() => Organization)
 	public async getProviderDetail(
 		@Args('orgId') orgId: string,
@@ -213,6 +215,6 @@ export class OrganizationResolver {
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Organization> {
 		console.log('Mutation: rateOrganization');
-		return await this.organizationService.rateOrganization(userId, input.orgId, input.rating);
+		return await this.organizationService.rateOrganization(userId, input.orgId, input.rating, input.comment);
 	}
 }

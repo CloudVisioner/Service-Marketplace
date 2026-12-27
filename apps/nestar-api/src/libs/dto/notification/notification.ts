@@ -15,6 +15,12 @@ export class Notification {
 	@Field(() => String)
 	message: string;
 
+	@Field(() => String, { nullable: true })
+	messageKey?: string;
+
+	@Field(() => String, { nullable: true })
+	messageArg?: string;
+
 	@Field(() => Boolean)
 	read: boolean;
 

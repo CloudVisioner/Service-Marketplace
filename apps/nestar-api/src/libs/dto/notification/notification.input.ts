@@ -5,6 +5,9 @@ import { ObjectId } from 'mongoose';
 
 @InputType()
 export class NotificationInput {
+	/** Set by the server only (not a GraphQL field). */
+	isDemo?: boolean;
+
 	@IsNotEmpty()
 	@Field(() => NotificationType)
 	type: NotificationType;
@@ -12,6 +15,10 @@ export class NotificationInput {
 	@IsNotEmpty()
 	@Field(() => String)
 	message: string;
+
+	/** Set by the server only (not GraphQL fields). */
+	messageKey?: string;
+	messageArg?: string;
 
 	@IsOptional()
 	@Field(() => String, { nullable: true })

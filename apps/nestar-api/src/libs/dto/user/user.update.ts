@@ -36,7 +36,7 @@ export class UserUpdate {
 	userNick?: string;
 
 	@IsOptional()
-	@Length(5, 12)
+	@Length(5, 64)
 	@Field(() => String, { nullable: true })
 	userPassword?: string;
 

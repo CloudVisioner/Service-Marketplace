@@ -15,11 +15,14 @@
 		"start:prod": "NODE_ENV=production node dist/apps/nestar-api/main",
 		"start:docker": "node dist/apps/nestar-api/main",
 		"seed:dev": "ts-node -T scripts/seed-dev.ts",
+		"create-admin": "ts-node -T scripts/create-admin.ts",
+		"seed:showcase": "ts-node -T scripts/seed-showcase.ts",
+		"seed:demo": "ts-node -T scripts/seed-demo.ts",
 		"start:prod:batch": "node dist/apps/nestar-batch/main",
 		"lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
 		"test": "jest",
 		"test:watch": "jest --watch",
-		"test:access": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand --testRegex \".*(job-access|order-flow|quote-expiry|socket-auth|login-limit|production-settings|ai-assistant)\\.e2e\\.spec\\.ts$\"",
+		"test:access": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand --testRegex \".*(job-access|order-flow|quote-expiry|socket-auth|login-limit|demo|flows|features|production-settings|ai-assistant|dates|admin)\\.e2e\\.spec\\.ts$\"",
 		"test:cov": "jest --coverage",
 		"test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand"
 	},
@@ -50,7 +53,8 @@
 		"mongoose": "^9.12.2",
 		"reflect-metadata": "^0.1.13",
 		"rxjs": "^7.8.1",
-		"ws": "^8.14.2"
+		"ws": "^8.14.2",
+		"xss": "^1.0.17"
 	},
 	"devDependencies": {
 		"@nestjs/cli": "^10.0.0",

@@ -67,6 +67,13 @@ export class User {
 
 	@Field(() => String, { nullable: true })
 	accessToken?: string;
+
+	@Field(() => Boolean, { nullable: true })
+	isDemo?: boolean;
+
+	/** Admin user list only. */
+	@Field(() => String, { nullable: true })
+	organizationName?: string;
 }
 
 @ObjectType()

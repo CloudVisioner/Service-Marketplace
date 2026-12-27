@@ -7,6 +7,46 @@ import { TotalCounter } from '../common/common';
 import { MeLiked } from '../like/like';
 
 @ObjectType()
+export class OrgService {
+	@Field(() => String)
+	name: string;
+
+	@Field(() => Number, { nullable: true })
+	price?: number;
+
+	@Field(() => String, { nullable: true })
+	unit?: string;
+}
+
+@ObjectType()
+export class OrgPortfolioItem {
+	@Field(() => String)
+	title: string;
+
+	@Field(() => String)
+	image: string;
+}
+
+/** A review of a completed order. */
+@ObjectType()
+export class OrgReview {
+	@Field(() => Int)
+	rating: number;
+
+	@Field(() => String)
+	comment: string;
+
+	@Field(() => String, { nullable: true })
+	authorName?: string;
+
+	@Field(() => String, { nullable: true })
+	projectTitle?: string;
+
+	@Field(() => Date)
+	createdAt: Date;
+}
+
+@ObjectType()
 export class Organization {
 	@Field(() => String)
 	_id: mongoose.ObjectId;
@@ -102,6 +142,16 @@ export class Organization {
 	@Field(() => String, { nullable: true })
 	budgetRange?: string;
 
+	@Field(() => [OrgService], { nullable: true })
+	orgServices?: OrgService[];
+
+	@Field(() => [OrgPortfolioItem], { nullable: true })
+	orgPortfolio?: OrgPortfolioItem[];
+
+	/** Only filled by getProviderDetail. */
+	@Field(() => [OrgReview], { nullable: true })
+	orgReviews?: OrgReview[];
+
 	@Field(() => String, { nullable: true })
 	bio?: string;
 
@@ -162,6 +212,9 @@ export class Organization {
 
 	@Field(() => Int, { nullable: true })
 	myRating?: number; // Current user's rating (1-5) or null if not rated
+
+	@Field(() => String, { nullable: true })
+	myComment?: string;
 }
 
 @ObjectType()

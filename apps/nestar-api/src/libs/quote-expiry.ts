@@ -39,3 +39,12 @@ export function expiredPendingQuotesFilter(now: Date = new Date(), defaultDays: 
 		],
 	};
 }
+
+/** What the provider and the buyer are told when a quote expires. One text for the batch app and the API. */
+export function expiredQuoteNotices(quote: any, job: any, providerName: string) {
+	const shared = { type: 'QUOTE_EXPIRED', relatedQuoteId: quote._id, ...(job.isDemo && { isDemo: true }), ...(job.demoSandboxId && { demoSandboxId: job.demoSandboxId }) };
+	return [
+		{ ...shared, message: `Your quote for "${job.reqTitle}" has expired.`, messageKey: 'QUOTE_EXPIRED_OWN', messageArg: job.reqTitle, senderUserId: job.reqCreatedByUserId, receiverUserId: quote.quoteCreatedByUserId },
+		{ ...shared, message: `The quote from ${providerName} for "${job.reqTitle}" has expired.`, messageKey: 'QUOTE_EXPIRED_RECEIVED', messageArg: job.reqTitle, senderUserId: quote.quoteCreatedByUserId, receiverUserId: job.reqCreatedByUserId },
+	];
+}

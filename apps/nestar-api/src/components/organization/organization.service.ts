@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, InternalServerErrorException } from '@nestjs/common';
+import { blockedOrgIds } from '../../libs/account-status';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, ObjectId } from 'mongoose';
 import { Organization, Organizations } from '../../libs/dto/organization/organization';
@@ -12,6 +13,9 @@ import { LikeInput } from '../../libs/dto/like/like.input';
 import { LikeGroup } from '../../libs/enums/like.enum';
 import { OrganizationStatus, OrganizationType } from '../../libs/enums/organization.enum';
 import { UserRole } from '../../libs/enums/user.enum';
+import { currentSandbox } from '../../demo/sandbox-context';
+
+const isSharedForSandbox = (org: any) => !!currentSandbox() && !!org.isDemo && !org.demoSandboxId;
 
 @Injectable()
 export class OrganizationService {
@@ -221,6 +225,11 @@ export class OrganizationService {
 		return org;
 	}
 
+	/** The user's main company (header, avatar, profile). Set once, by every way of creating a company. */
+	private async linkFirstOrganization(userId: any, orgId: any): Promise<void> {
+		await this.userModel.updateOne({ _id: userId, userOrganizationId: null }, { userOrganizationId: orgId }).exec();
+	}
+
 	public async createOrganization(userId: ObjectId, input: OrganizationInput): Promise<Organization> {
 		// Ensure userId is properly converted to ObjectId
 		const userIdObj = shapeIntoMongoObjectId(userId);
@@ -297,6 +306,7 @@ export class OrganizationService {
 				{ $inc: { userOrgCount: 1 } },
 				{ new: true }
 			).exec();
+			await this.linkFirstOrganization(userIdObj, result._id);
 
 			console.log('Organization created successfully. Owner ID:', result.orgOwnerUserId?.toString());
 
@@ -609,6 +619,7 @@ export class OrganizationService {
 		const skip = (page - 1) * limit;
 
 		const match: T = {
+			_id: { $nin: await blockedOrgIds(this.organizationModel.db) }, // suspended company or owner
 			orgType: 'SERVICE_PROVIDER',
 			orgStatus: OrganizationStatus.ACTIVE,
 			categoryId: input.categoryId,
@@ -681,7 +692,7 @@ export class OrganizationService {
 
 		const result = await this.organizationModel
 			.aggregate([
-				{ $match: { _id: orgIdObj, orgType: 'SERVICE_PROVIDER', orgStatus: OrganizationStatus.ACTIVE } },
+				{ $match: { _id: { $eq: orgIdObj, $nin: await blockedOrgIds(this.organizationModel.db) }, orgType: 'SERVICE_PROVIDER', orgStatus: OrganizationStatus.ACTIVE } },
 				{
 					$lookup: {
 						from: 'users',
@@ -714,10 +725,39 @@ export class OrganizationService {
 				orgId: orgIdObj,
 			}).exec();
 			org.myRating = userRating ? userRating.rating : null;
+			org.myComment = userRating?.comment || null;
 		}
 
+		org.orgReviews = await this.getReviews(orgIdObj);
+
 		// Normalize subCategory to array
-		return this.normalizeOrganizationFields(org);
+		return this.normalizeOrganizationFields(isSharedForSandbox(org) ? await this.withSandboxRatings(org) : org);
+	}
+
+	/** Newest written reviews that belong to an order. Shows the reviewer's company name, never the person. */
+	private async getReviews(orgId: any): Promise<any[]> {
+		return this.ratingModel
+			.aggregate([
+				{ $match: { orgId, isHidden: { $ne: true }, orderId: { $exists: true }, comment: { $exists: true, $ne: '' } } },
+				{ $sort: { createdAt: -1 } },
+				{ $limit: 10 },
+				{ $lookup: { from: 'orders', localField: 'orderId', foreignField: '_id', as: 'order' } },
+				{ $unwind: '$order' },
+				{ $match: { 'order.orderStatus': 'COMPLETED' } },
+				{ $lookup: { from: 'organizations', localField: 'order.orderBuyerOrgId', foreignField: '_id', as: 'buyer' } },
+				{ $lookup: { from: 'serviceRequests', localField: 'order.orderServiceReqId', foreignField: '_id', as: 'job' } },
+				{
+					$project: {
+						_id: 0,
+						rating: 1,
+						comment: 1,
+						createdAt: 1,
+						authorName: { $first: '$buyer.organizationName' },
+						projectTitle: { $first: '$job.reqTitle' },
+					},
+				},
+			])
+			.exec();
 	}
 
 	// 3. Get Providers Sorted
@@ -727,6 +767,7 @@ export class OrganizationService {
 		const skip = (page - 1) * limit;
 
 		const match: T = {
+			_id: { $nin: await blockedOrgIds(this.organizationModel.db) }, // suspended company or owner
 			orgType: 'SERVICE_PROVIDER',
 			orgStatus: OrganizationStatus.ACTIVE,
 			deletedAt: null,
@@ -1049,6 +1090,7 @@ export class OrganizationService {
 					{ new: true },
 				).exec();
 
+				await this.linkFirstOrganization(userIdObj, result._id);
 				return this.normalizeOrganizationFields(cleanedResult.toObject());
 			} catch (err) {
 				console.log('Error, createOrUpdateBuyerOrganization:', err.message);
@@ -1394,7 +1436,16 @@ export class OrganizationService {
 	 * - If user rated with different value: Update rating
 	 * Updates totalRatingValue, reviewCount, and recalculates averageRating.
 	 */
-	public async rateOrganization(userId: ObjectId, orgId: string, rating: number): Promise<Organization> {
+	/** Adds this sandbox's own reviews to a shared demo company's stored totals. */
+	private async withSandboxRatings<T extends Record<string, any>>(org: T): Promise<T> {
+		const own: any[] = await this.ratingModel.find({ orgId: org._id, demoSandboxId: currentSandbox(), isHidden: { $ne: true } }).lean().exec();
+		if (!own.length) return org;
+		const reviewsCount = (org.reviewsCount || 0) + own.length;
+		const totalRatingValue = (org.totalRatingValue || 0) + own.reduce((sum, r) => sum + r.rating, 0);
+		return { ...org, reviewsCount, totalRatingValue, orgAverageRating: Math.round((totalRatingValue / reviewsCount) * 10) / 10 };
+	}
+
+	public async rateOrganization(userId: ObjectId, orgId: string, rating: number, comment?: string): Promise<Organization> {
 		const userIdObj = shapeIntoMongoObjectId(userId);
 		const orgIdObj = shapeIntoMongoObjectId(orgId);
 
@@ -1408,6 +1459,14 @@ export class OrganizationService {
 		if (!org) {
 			throw new BadRequestException('Organization not found.');
 		}
+		// Demo companies can be reviewed only from inside a sandbox.
+		if ((org as any).isDemo && !currentSandbox()) throw new BadRequestException('Demo companies cannot be rated.');
+		if (String(org.orgOwnerUserId) === String(userIdObj)) throw new BadRequestException('You cannot rate your own company.');
+		const db = this.ratingModel.db;
+		const myOrgIds = (await db.collection('organizations').find({ orgOwnerUserId: userIdObj }, { projection: { _id: 1 } }).toArray()).map((o) => o._id);
+		// The newest completed order is the one the review is about.
+		const finished: any = await db.collection('orders').findOne({ orderProviderOrgId: orgIdObj, orderBuyerOrgId: { $in: myOrgIds }, orderStatus: 'COMPLETED' }, { sort: { createdAt: -1 } });
+		if (!finished) throw new BadRequestException('You can rate a company after a completed order with it.');
 
 		try {
 			// Check if user already rated this organization
@@ -1424,9 +1483,12 @@ export class OrganizationService {
 			let newReviewCount: number;
 			let newAverageRating: number;
 
+			if (existingRating?.isHidden) throw new BadRequestException('This review was hidden by an admin and cannot be changed.');
+
 			if (existingRating) {
 				// User already rated
-				if (existingRating.rating === rating) {
+				// Stars alone, the same as before = remove. With a text it is a review being saved, never removed.
+				if (existingRating.rating === rating && comment === undefined) {
 					// Same rating = toggle off (remove rating)
 					newTotalRatingValue = currentTotalRatingValue - existingRating.rating;
 					newReviewCount = currentReviewCount - 1;
@@ -1440,6 +1502,8 @@ export class OrganizationService {
 					
 					// Update the rating
 					existingRating.rating = rating;
+					if (comment !== undefined) existingRating.comment = comment.trim();
+					existingRating.orderId = finished._id;
 					await existingRating.save();
 				}
 			} else {
@@ -1452,7 +1516,14 @@ export class OrganizationService {
 					userId: userIdObj,
 					orgId: orgIdObj,
 					rating: rating,
+					orderId: finished._id,
+					...(comment !== undefined && { comment: comment.trim() }),
 				});
+			}
+
+			// A shared demo company is read-only for visitors: its totals are not stored, only shown to this sandbox.
+			if (isSharedForSandbox(org)) {
+				return this.normalizeOrganizationFields(await this.withSandboxRatings(org.toObject()));
 			}
 
 			// Calculate average (avoid division by zero)

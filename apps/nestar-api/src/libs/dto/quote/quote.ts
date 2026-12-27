@@ -35,7 +35,10 @@ export class Quote {
 	quoteValidUntil: Date;
 
 	@Field(() => Boolean, { nullable: true })
-	isFlagged?: boolean;
+	isHidden?: boolean;
+
+	@Field(() => Boolean, { nullable: true })
+	isDemo?: boolean;
 
 	@Field(() => Date)
 	createdAt: Date;

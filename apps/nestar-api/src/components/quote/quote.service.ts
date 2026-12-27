@@ -1,4 +1,6 @@
-import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { MSG_COMPANY_UNAVAILABLE, isOrgBlocked } from '../../libs/account-status';
+import { containsText } from '../../libs/search';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model, ObjectId } from 'mongoose';
 import { Quote } from '../../libs/dto/quote/quote';
@@ -12,10 +14,11 @@ import { NotificationService } from '../notification/notification.service';
 import { NotificationType } from '../../libs/enums/notification.enum';
 import { Order } from '../../libs/dto/order/order';
 import { AcceptQuoteResponse } from '../../libs/dto/quote/accept-quote-response';
-import { ServiceRequest } from '../../libs/dto/service-request/service-request';
 import { UserRole } from '../../libs/enums/user.enum';
-import { isQuoteExpired, QUOTE_EXPIRED_MESSAGE } from '../../libs/quote-expiry';
+import { isQuoteExpired, QUOTE_EXPIRED_MESSAGE, expiredQuoteNotices } from '../../libs/quote-expiry';
 import { jobVisibilityFilter, loadViewer, quoteVisibilityFilter, Viewer } from '../service-request/service-request-access';
+import { assertValidQuoteExpiry } from './valid-until';
+import { createdRange } from '../../libs/created-range';
 
 @Injectable()
 export class QuoteService {
@@ -58,16 +61,17 @@ export class QuoteService {
 				throw new BadRequestException('Only SERVICE_PROVIDER organizations can send quotes.');
 			}
 
-			if (input.quoteValidUntil && new Date(input.quoteValidUntil).getTime() <= Date.now()) {
-				throw new BadRequestException('The valid-until date must be in the future.');
-			}
-
 			// Verify service request exists
 			const serviceRequest = await this.serviceRequestModel
 				.findById(input.quoteServiceReqId)
 				.exec();
 
-			if (!serviceRequest) {
+			if (
+				!serviceRequest ||
+				!!serviceRequest.isDemo !== !!user.isDemo ||
+				serviceRequest.isHidden ||
+				(await isOrgBlocked(this.quoteModel.db, serviceRequest.reqBuyerOrgId))
+			) {
 				throw new BadRequestException('Service request not found.');
 			}
 
@@ -75,6 +79,8 @@ export class QuoteService {
 			if (serviceRequest.reqStatus !== ServiceRequestStatus.OPEN) {
 				throw new BadRequestException(`Service request is not open for quotes. Current status: ${serviceRequest.reqStatus}. Only OPEN service requests can receive quotes.`);
 			}
+
+			assertValidQuoteExpiry(input.quoteValidUntil, serviceRequest.reqDeadline);
 
 			// Check if quote already exists from this organization
 			const existingQuote = await this.quoteModel
@@ -95,6 +101,7 @@ export class QuoteService {
 				quoteCreatedByUserId: userId,
 				quoteStatus: QuoteStatus.PENDING,
 				quoteTotalLikes: 0,
+				...(user.isDemo && { isDemo: true }),
 			};
 
 			const result = await this.quoteModel.create(quoteData);
@@ -111,9 +118,12 @@ export class QuoteService {
 			await this.notificationService.createNotification({
 				type: NotificationType.QUOTE_SENT,
 				message: `A new quote has been submitted for your service request: ${serviceRequest.reqTitle}`,
+				messageKey: 'QUOTE_RECEIVED',
+				messageArg: serviceRequest.reqTitle,
 				relatedQuoteId: result._id,
 				senderUserId: userId,
 				receiverUserId: serviceRequest.reqCreatedByUserId,
+				isDemo: serviceRequest.isDemo,
 			});
 
 			return result;
@@ -134,9 +144,16 @@ export class QuoteService {
 		const quoteIdObj = shapeIntoMongoObjectId(quoteId);
 		const viewer = await loadViewer(this.userModel, buyerId);
 		const quote = await this.findQuoteOnBuyerJob(viewer, quoteIdObj);
-		const buyerOrgId = viewer.orgId;
+		const buyerOrgId = quote.jobBuyerOrgId;
+		if (quote.isHidden) throw new NotFoundException(Message.NO_DATA_FOUND);
+		if (await isOrgBlocked(this.quoteModel.db, quote.quoteProviderOrgId)) throw new BadRequestException(MSG_COMPANY_UNAVAILABLE);
 
 		let result: any;
+		// The quotes that lose when this one is accepted (read first, to tell their providers afterwards).
+		const losers: any[] = await this.quoteModel
+			.find({ quoteServiceReqId: quote.quoteServiceReqId, _id: { $ne: quoteIdObj }, quoteStatus: QuoteStatus.PENDING })
+			.lean()
+			.exec();
 		try {
 		result = await this.connection.transaction(async (session) => {
 			// 1. claim the job (only an OPEN job can accept a quote)
@@ -192,6 +209,7 @@ export class QuoteService {
 						orderCreatedByUserId: buyerId,
 						orderStatus: OrderStatus.NEW,
 						orderAmount: quote.quoteAmount,
+						...(job.isDemo && { isDemo: true }),
 					},
 				],
 				{ session },
@@ -202,7 +220,8 @@ export class QuoteService {
 		} catch (err) {
 			// Tidy up: mark the expired quote EXPIRED now (only if it is still PENDING).
 			if (err instanceof BadRequestException && err.message === QUOTE_EXPIRED_MESSAGE) {
-				await this.quoteModel.updateOne({ _id: quoteIdObj, quoteStatus: QuoteStatus.PENDING }, { quoteStatus: QuoteStatus.EXPIRED });
+				const marked = await this.quoteModel.updateOne({ _id: quoteIdObj, quoteStatus: QuoteStatus.PENDING }, { quoteStatus: QuoteStatus.EXPIRED });
+				if (marked.modifiedCount) await this.tellQuoteExpired(quote);
 			}
 			throw err;
 		}
@@ -212,35 +231,61 @@ export class QuoteService {
 			await this.notificationService.createNotification({
 				type: NotificationType.QUOTE_ACCEPTED,
 				message: `Your quote was accepted! Order #${result.order._id.toString().slice(-6)}`,
+				messageKey: 'QUOTE_ACCEPTED',
+				messageArg: result.order._id.toString().slice(-6),
 				relatedQuoteId: quoteIdObj,
 				senderUserId: buyerId,
 				receiverUserId: quote.quoteCreatedByUserId,
+				isDemo: result.serviceRequest.isDemo,
 			});
 		} catch (err) {
 			console.log('Notification failed, QuoteService.acceptQuote:', err.message);
 		}
 
+		for (const lost of losers) {
+			await this.notificationService.notify({
+				type: NotificationType.QUOTE_REJECTED,
+				message: `The buyer chose another quote for "${result.serviceRequest.reqTitle}".`,
+				messageKey: 'QUOTE_OTHER_CHOSEN',
+				messageArg: result.serviceRequest.reqTitle,
+				relatedQuoteId: lost._id,
+				senderUserId: buyerId,
+				receiverUserId: lost.quoteCreatedByUserId,
+				isDemo: result.serviceRequest.isDemo,
+			});
+		}
+
 		return result as any;
+	}
+
+	private async tellQuoteExpired(quote: any): Promise<void> {
+		const db = this.quoteModel.db;
+		const job: any = await db.collection('serviceRequests').findOne({ _id: quote.quoteServiceReqId });
+		if (!job) return;
+		const org: any = await db.collection('organizations').findOne({ _id: quote.quoteProviderOrgId });
+		for (const notice of expiredQuoteNotices(quote, job, org?.organizationName || 'a provider')) {
+			await this.notificationService.notify(notice as any);
+		}
 	}
 
 	/** Finds a quote whose job belongs to the buyer's organization. Anything else answers "not found". */
 	private async findQuoteOnBuyerJob(viewer: Viewer, quoteId: any): Promise<any> {
-		if (viewer.kind !== 'BUYER' || !viewer.orgId) throw new NotFoundException(Message.NO_DATA_FOUND);
+		if (viewer.kind !== 'BUYER' || !viewer.orgIds.length) throw new NotFoundException(Message.NO_DATA_FOUND);
 		const quote = await this.quoteModel.findById(quoteId).lean().exec();
 		if (!quote) throw new NotFoundException(Message.NO_DATA_FOUND);
 		const job = await this.serviceRequestModel
-			.findOne({ _id: quote.quoteServiceReqId, reqBuyerOrgId: viewer.orgId })
-			.select('_id')
+			.findOne({ _id: quote.quoteServiceReqId, reqBuyerOrgId: { $in: viewer.orgIds } })
+			.select('reqBuyerOrgId')
 			.lean()
 			.exec();
 		if (!job) throw new NotFoundException(Message.NO_DATA_FOUND);
-		return quote;
+		return { ...quote, jobBuyerOrgId: (job as any).reqBuyerOrgId };
 	}
 
 	/** Finds a quote that belongs to the provider's organization. Anything else answers "not found". */
 	private async findOwnQuote(viewer: Viewer, quoteId: any): Promise<any> {
-		if (viewer.kind !== 'PROVIDER' || !viewer.orgId) throw new NotFoundException(Message.NO_DATA_FOUND);
-		const quote = await this.quoteModel.findOne({ _id: quoteId, quoteProviderOrgId: viewer.orgId }).lean().exec();
+		if (viewer.kind !== 'PROVIDER' || !viewer.orgIds.length) throw new NotFoundException(Message.NO_DATA_FOUND);
+		const quote = await this.quoteModel.findOne({ _id: quoteId, quoteProviderOrgId: { $in: viewer.orgIds } }).lean().exec();
 		if (!quote) throw new NotFoundException(Message.NO_DATA_FOUND);
 		return quote;
 	}
@@ -267,7 +312,17 @@ export class QuoteService {
 			);
 		}
 
-		// Note: QUOTE_REJECTED notification removed for MVP - only QUOTE_SENT and QUOTE_ACCEPTED
+		const job: any = await this.serviceRequestModel.findById(result.quoteServiceReqId).select('reqTitle isDemo').lean().exec();
+		await this.notificationService.notify({
+			type: NotificationType.QUOTE_REJECTED,
+			message: `Your quote for "${job?.reqTitle}" was not accepted.`,
+			messageKey: 'QUOTE_NOT_ACCEPTED',
+			messageArg: job?.reqTitle,
+			relatedQuoteId: quoteIdObj as any,
+			senderUserId: buyerId,
+			receiverUserId: (result as any).quoteCreatedByUserId,
+			isDemo: job?.isDemo,
+		});
 
 		return result;
 	}
@@ -370,8 +425,9 @@ export class QuoteService {
 		if (quote.quoteStatus !== QuoteStatus.PENDING) {
 			throw new BadRequestException(`Cannot update quote. Quote status is ${quote.quoteStatus}. Only PENDING quotes can be updated.`);
 		}
-		if (input.quoteValidUntil !== undefined && new Date(input.quoteValidUntil).getTime() <= Date.now()) {
-			throw new BadRequestException('The valid-until date must be in the future.');
+		if (input.quoteValidUntil !== undefined) {
+			const job = await this.serviceRequestModel.findById(quote.quoteServiceReqId).select('reqDeadline').exec();
+			assertValidQuoteExpiry(input.quoteValidUntil, job?.reqDeadline);
 		}
 
 		// Build update object with only provided fields
@@ -423,9 +479,24 @@ export class QuoteService {
 		}
 
 		// Update service request quote count
-		await this.serviceRequestModel.findByIdAndUpdate(quote.quoteServiceReqId, {
-			$inc: { reqTotalQuotes: -1 },
-		});
+		const job: any = await this.serviceRequestModel
+			.findByIdAndUpdate(quote.quoteServiceReqId, { $inc: { reqTotalQuotes: -1 } })
+			.lean()
+			.exec();
+		// Messages that point at the deleted quote would open nothing: remove them, and tell the buyer.
+		await this.notificationService.removeForQuote(quoteIdObj);
+		await this.quoteModel.db.collection('chatMessages').deleteMany({ quoteId: quoteIdObj });
+		if (job) {
+			await this.notificationService.notify({
+				type: NotificationType.QUOTE_WITHDRAWN,
+				message: `A provider withdrew their quote for "${job.reqTitle}".`,
+				messageKey: 'QUOTE_WITHDRAWN',
+				messageArg: job.reqTitle,
+				senderUserId: userId,
+				receiverUserId: job.reqCreatedByUserId,
+				isDemo: job.isDemo,
+			});
+		}
 
 		await this.userModel.updateOne(
 			{ _id: quote.quoteCreatedByUserId, userTotalQuotes: { $gt: 0 } },
@@ -449,7 +520,7 @@ export class QuoteService {
 		// Get all quotes for this service request with provider and user data
 		const result = await this.quoteModel
 			.aggregate([
-				{ $match: { quoteServiceReqId: requestIdObj } },
+				{ $match: { quoteServiceReqId: requestIdObj, ...quoteVisibilityFilter(viewer) } },
 				{
 					$lookup: {
 						from: 'organizations',
@@ -493,14 +564,15 @@ export class QuoteService {
 			if (input.search.quoteStatus) {
 				match.quoteStatus = input.search.quoteStatus;
 			}
-			if (input.search.providerOrgId) {
-				match.quoteProviderOrgId = shapeIntoMongoObjectId(input.search.providerOrgId);
-			}
-			if (input.search.serviceRequestId) {
-				match.quoteServiceReqId = shapeIntoMongoObjectId(input.search.serviceRequestId);
-			}
-			if (input.search.isFlagged !== undefined && input.search.isFlagged !== null) {
-				match.isFlagged = input.search.isFlagged;
+			if (input.search.text) {
+				// By the provider company's name or the request's title.
+				const db = this.quoteModel.db;
+				const like = containsText(input.search.text);
+				const [orgs, jobs] = await Promise.all([
+					db.collection('organizations').find({ organizationName: like }, { projection: { _id: 1 } }).toArray(),
+					db.collection('serviceRequests').find({ reqTitle: like }, { projection: { _id: 1 } }).toArray(),
+				]);
+				match.$or = [{ quoteProviderOrgId: { $in: orgs.map((o) => o._id) } }, { quoteServiceReqId: { $in: jobs.map((j) => j._id) } }];
 			}
 			if (input.search.amountMin || input.search.amountMax) {
 				match.quoteAmount = {};
@@ -511,15 +583,8 @@ export class QuoteService {
 					match.quoteAmount.$lte = input.search.amountMax;
 				}
 			}
-			if (input.search.createdAtFrom || input.search.createdAtTo) {
-				match.createdAt = {};
-				if (input.search.createdAtFrom) {
-					match.createdAt.$gte = new Date(input.search.createdAtFrom);
-				}
-				if (input.search.createdAtTo) {
-					match.createdAt.$lte = new Date(input.search.createdAtTo);
-				}
-			}
+			const createdAt = createdRange(input.search);
+			if (createdAt) match.createdAt = createdAt;
 		}
 
 		const result = await this.quoteModel
@@ -568,45 +633,6 @@ export class QuoteService {
 		}
 
 		return quote;
-	}
-
-	/**
-	 * Admin: Flag quote (creates dispute)
-	 */
-	public async flagQuoteForAdmin(quoteId: string, reason: string, adminId: ObjectId): Promise<Quote> {
-		const quoteIdObj = shapeIntoMongoObjectId(quoteId);
-		const quote = await this.quoteModel.findById(quoteIdObj).exec();
-
-		if (!quote) {
-			throw new BadRequestException('Quote not found.');
-		}
-
-		// Set isFlagged to true and store flag details
-		const result = await this.quoteModel.findByIdAndUpdate(
-			quoteIdObj,
-			{
-				isFlagged: true,
-				flaggedAt: new Date(),
-				flaggedBy: adminId,
-				flagReason: reason,
-			},
-			{ new: true },
-		).exec();
-
-		if (!result) {
-			throw new InternalServerErrorException(Message.UPDATE_FAILED);
-		}
-
-		return result;
-	}
-
-	/**
-	 * Admin: Hard delete quote
-	 */
-	public async hardDeleteQuoteForAdmin(quoteId: string): Promise<boolean> {
-		const quoteIdObj = shapeIntoMongoObjectId(quoteId);
-		const result = await this.quoteModel.findByIdAndDelete(quoteIdObj).exec();
-		return !!result;
 	}
 
 }

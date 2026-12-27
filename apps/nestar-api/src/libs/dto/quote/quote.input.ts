@@ -1,5 +1,5 @@
 import { Field, InputType } from '@nestjs/graphql';
-import { IsNotEmpty } from 'class-validator';
+import { IsPositive, IsNotEmpty } from 'class-validator';
 import { ObjectId } from 'mongoose';
 
 @InputType()
@@ -13,6 +13,7 @@ export class QuoteInput {
 	quoteMessage: string;
 
 	@IsNotEmpty()
+	@IsPositive()
 	@Field(() => Number)
 	quoteAmount: number;
 

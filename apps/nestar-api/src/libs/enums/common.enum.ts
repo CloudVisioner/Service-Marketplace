@@ -3,6 +3,7 @@ import { registerEnumType } from "@nestjs/graphql";
 export enum Message {
 	SOMETHING_WENT_WRONG = 'Something went wrong!',
 	NO_DATA_FOUND = 'No data found!',
+	REQUEST_NOT_FOUND = 'Request not found, refresh the page',
 	CREATE_FAILED = 'Create failed!',
 	UPDATE_FAILED = 'Update failed!',
 	REMOVE_FAILED = 'Remove failed!',

@@ -3,6 +3,13 @@ import { registerEnumType } from '@nestjs/graphql';
 export enum NotificationType {
 	QUOTE_SENT = 'QUOTE_SENT',
 	QUOTE_ACCEPTED = 'QUOTE_ACCEPTED',
+	QUOTE_REJECTED = 'QUOTE_REJECTED',
+	QUOTE_EXPIRED = 'QUOTE_EXPIRED',
+	QUOTE_WITHDRAWN = 'QUOTE_WITHDRAWN',
+	ORDER_STARTED = 'ORDER_STARTED',
+	ORDER_DELIVERED = 'ORDER_DELIVERED',
+	ORDER_COMPLETED = 'ORDER_COMPLETED',
+	ORDER_CANCELLED = 'ORDER_CANCELLED',
 }
 registerEnumType(NotificationType, {
 	name: 'NotificationType',

@@ -1,3 +1,4 @@
+import { containsText } from '../../libs/search';
 import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model, ObjectId } from 'mongoose';
@@ -10,6 +11,10 @@ import { ServiceRequestStatus } from '../../libs/enums/service-request.enum';
 import { Message } from '../../libs/enums/common.enum';
 import { shapeIntoMongoObjectId } from '../../libs/config';
 import { NotificationService } from '../notification/notification.service';
+import { NotificationType } from '../../libs/enums/notification.enum';
+import { createdRange } from '../../libs/created-range';
+
+const ADMIN_ORDER_STATUSES = [OrderStatus.NEW, OrderStatus.IN_PROGRESS, OrderStatus.DELIVERED, OrderStatus.COMPLETED, OrderStatus.CANCELLED];
 
 @Injectable()
 export class OrderService {
@@ -120,17 +125,17 @@ export class OrderService {
 
 		// Only the right side may do this step (providers cannot complete, buyers cannot start). Others: "not found".
 		const sideFilter =
-			viewer.kind === side && viewer.orgId
+			viewer.kind === side
 				? side === 'BUYER'
-					? { orderBuyerOrgId: viewer.orgId }
-					: { orderProviderOrgId: viewer.orgId }
+					? { orderBuyerOrgId: { $in: viewer.orgIds } }
+					: { orderProviderOrgId: { $in: viewer.orgIds } }
 				: { _id: { $in: [] } };
 		const order = await this.orderModel.findOne({ $and: [sideFilter, { _id: orderIdObj }] }).lean().exec();
 		if (!order) {
 			throw new NotFoundException(Message.NO_DATA_FOUND);
 		}
 
-		return await this.connection.transaction(async (session) => {
+		const changed: any = await this.connection.transaction(async (session) => {
 			const updated = await this.orderModel
 				.findOneAndUpdate({ _id: orderIdObj, orderStatus: from }, { orderStatus: to }, { new: true, session })
 				.exec();
@@ -143,6 +148,24 @@ export class OrderService {
 			if (sideEffects) await sideEffects(updated, session);
 			return updated;
 		});
+		await this.tellOtherSide(changed, side, userId);
+		return changed;
+	}
+
+	/** After the transaction: the buyer hears what the provider did, and the other way round. */
+	private async tellOtherSide(order: any, side: 'BUYER' | 'PROVIDER', senderUserId: any): Promise<void> {
+		const job: any = await this.serviceRequestModel.findById(order.orderServiceReqId).select('reqTitle reqCreatedByUserId').lean().exec();
+		const quote: any = await this.quoteModel.findById(order.orderQuoteId).select('quoteCreatedByUserId').lean().exec();
+		const receiverUserId = side === 'PROVIDER' ? job?.reqCreatedByUserId : quote?.quoteCreatedByUserId;
+		if (!receiverUserId) return;
+		const messages: Record<string, [NotificationType, string]> = {
+			[OrderStatus.IN_PROGRESS]: [NotificationType.ORDER_STARTED, 'Work started on'],
+			[OrderStatus.DELIVERED]: [NotificationType.ORDER_DELIVERED, 'Delivered, please confirm:'],
+			[OrderStatus.COMPLETED]: [NotificationType.ORDER_COMPLETED, 'The buyer confirmed as completed:'],
+			[OrderStatus.CANCELLED]: [NotificationType.ORDER_CANCELLED, 'The buyer cancelled the order:'],
+		};
+		const [type, text] = messages[order.orderStatus];
+		await this.notificationService.notify({ type, message: `${text} "${job?.reqTitle}"`, messageKey: type, messageArg: job?.reqTitle, senderUserId, receiverUserId, isDemo: order.isDemo });
 	}
 
 	/** Adds buyer org, provider org, job and quote data to each order. Only the fields the pages need. */
@@ -173,11 +196,22 @@ export class OrderService {
 			if (input.search.orderStatus) {
 				match.orderStatus = input.search.orderStatus;
 			}
-			if (input.search.buyerOrgId) {
-				match.orderBuyerOrgId = shapeIntoMongoObjectId(input.search.buyerOrgId);
-			}
-			if (input.search.providerOrgId) {
-				match.orderProviderOrgId = shapeIntoMongoObjectId(input.search.providerOrgId);
+			if (input.search.text) {
+				// By a company name, the request's title, or the full order ID.
+				const db = this.orderModel.db;
+				const text = input.search.text.trim();
+				const like = containsText(text);
+				const [orgs, jobs] = await Promise.all([
+					db.collection('organizations').find({ organizationName: like }, { projection: { _id: 1 } }).toArray(),
+					db.collection('serviceRequests').find({ reqTitle: like }, { projection: { _id: 1 } }).toArray(),
+				]);
+				const orgIds = orgs.map((o) => o._id);
+				match.$or = [
+					{ orderBuyerOrgId: { $in: orgIds } },
+					{ orderProviderOrgId: { $in: orgIds } },
+					{ orderServiceReqId: { $in: jobs.map((j) => j._id) } },
+					...(/^[a-f0-9]{24}$/i.test(text) ? [{ _id: shapeIntoMongoObjectId(text) }] : []),
+				];
 			}
 			if (input.search.amountMin || input.search.amountMax) {
 				match.orderAmount = {};
@@ -188,15 +222,8 @@ export class OrderService {
 					match.orderAmount.$lte = input.search.amountMax;
 				}
 			}
-			if (input.search.createdAtFrom || input.search.createdAtTo) {
-				match.createdAt = {};
-				if (input.search.createdAtFrom) {
-					match.createdAt.$gte = new Date(input.search.createdAtFrom);
-				}
-				if (input.search.createdAtTo) {
-					match.createdAt.$lte = new Date(input.search.createdAtTo);
-				}
-			}
+			const createdAt = createdRange(input.search);
+			if (createdAt) match.createdAt = createdAt;
 		}
 
 		const result = await this.orderModel
@@ -213,22 +240,22 @@ export class OrderService {
 									from: 'organizations',
 									localField: 'orderBuyerOrgId',
 									foreignField: '_id',
-									as: 'buyerOrg',
+									as: 'orderBuyerOrgData',
 								},
 							},
 							{
-								$unwind: { path: '$buyerOrg', preserveNullAndEmptyArrays: true },
+								$unwind: { path: '$orderBuyerOrgData', preserveNullAndEmptyArrays: true },
 							},
 							{
 								$lookup: {
 									from: 'organizations',
 									localField: 'orderProviderOrgId',
 									foreignField: '_id',
-									as: 'providerOrg',
+									as: 'orderProviderOrgData',
 								},
 							},
 							{
-								$unwind: { path: '$providerOrg', preserveNullAndEmptyArrays: true },
+								$unwind: { path: '$orderProviderOrgData', preserveNullAndEmptyArrays: true },
 							},
 						],
 						metaCounter: [{ $count: 'total' }],
@@ -245,47 +272,37 @@ export class OrderService {
 	}
 
 	/**
-	 * Admin: Get order by ID
-	 */
-	public async getOrderByIdForAdmin(orderId: string): Promise<Order> {
-		const orderIdObj = shapeIntoMongoObjectId(orderId);
-		const order = await this.orderModel.findById(orderIdObj).exec();
-
-		if (!order) {
-			throw new BadRequestException('Order not found.');
-		}
-
-		return order;
-	}
-
-	/**
 	 * Admin: Change order status
 	 */
 	public async changeOrderStatusForAdmin(orderId: string, orderStatus: OrderStatus, adminNotes: string | undefined, adminId: ObjectId): Promise<Order> {
 		const orderIdObj = shapeIntoMongoObjectId(orderId);
-		const order = await this.orderModel.findById(orderIdObj).exec();
-
+		if (!ADMIN_ORDER_STATUSES.includes(orderStatus)) throw new BadRequestException('This order status cannot be set.');
+		const order: any = await this.orderModel.findById(orderIdObj).lean().exec();
 		if (!order) {
 			throw new BadRequestException('Order not found.');
 		}
 
-		const updateData: any = {
-			orderStatus,
-		};
+		const result: any = await this.connection.transaction(async (session) => {
+			// Finished orders are final, as in the buyer and provider flow. The filter also stops two clicks at once.
+			const updated = await this.orderModel
+				.findOneAndUpdate(
+					{ _id: orderIdObj, orderStatus: { $nin: [OrderStatus.COMPLETED, OrderStatus.CANCELLED] } },
+					{ orderStatus, ...(adminNotes && { adminNotes }) },
+					{ new: true, session },
+				)
+				.exec();
+			if (!updated) throw new BadRequestException('A completed or cancelled order cannot be changed.');
 
-		if (adminNotes) {
-			updateData.adminNotes = adminNotes;
-		}
-
-		const result = await this.orderModel.findByIdAndUpdate(
-			orderIdObj,
-			updateData,
-			{ new: true },
-		).exec();
-
-		if (!result) {
-			throw new InternalServerErrorException(Message.UPDATE_FAILED);
-		}
+			// The request (and on cancel, the quote) follow the order.
+			if (orderStatus === OrderStatus.COMPLETED || orderStatus === OrderStatus.CANCELLED) {
+				const reqStatus = orderStatus === OrderStatus.COMPLETED ? ServiceRequestStatus.COMPLETED : ServiceRequestStatus.CANCELLED;
+				await this.serviceRequestModel.updateOne({ _id: order.orderServiceReqId }, { reqStatus }, { session });
+			}
+			if (orderStatus === OrderStatus.CANCELLED) {
+				await this.quoteModel.updateOne({ _id: order.orderQuoteId }, { quoteStatus: QuoteStatus.CANCELLED }, { session });
+			}
+			return updated;
+		});
 
 		return result;
 	}

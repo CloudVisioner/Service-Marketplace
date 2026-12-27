@@ -1,3 +1,4 @@
+import { errorCode } from './libs/error-codes';
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -10,6 +11,10 @@ import { DatabaseModule } from './database/database.module';
 import { T } from './libs/types/common';
 import { SocketModule } from './socket/socket.module';
 import { getGraphqlExposure } from './libs/security';
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { DemoGuardInterceptor } from './demo/demo-guard.interceptor';
+import { SandboxInterceptor } from './demo/sandbox.interceptor';
+import { AuthModule } from './components/auth/auth.module';
 
 @Module({
 	imports: [
@@ -30,14 +35,20 @@ import { getGraphqlExposure } from './libs/security';
 						error?.extensions?.exception?.response?.message || error?.extensions?.response?.message || error?.message,
 				};
 				console.log('GRAPHQL GLOBAL ERR:', graphQLFormattedError);
-				return graphQLFormattedError;
+				return { ...graphQLFormattedError, extensions: errorCode(graphQLFormattedError.message) };
 			},
 		}),
 		ComponentsModule,
 		DatabaseModule,
 		SocketModule,
+		AuthModule,
 	],
 	controllers: [AppController],
-	providers: [AppService, AppResolver],
+	providers: [
+		AppService,
+		AppResolver,
+		{ provide: APP_INTERCEPTOR, useClass: DemoGuardInterceptor },
+		{ provide: APP_INTERCEPTOR, useClass: SandboxInterceptor },
+	],
 })
 export class AppModule {}

@@ -1,5 +1,6 @@
 import { Schema } from 'mongoose';
 import { LikeGroup } from '../libs/enums/like.enum';
+import { sandboxPlugin } from '../demo/sandbox.plugin';
 
 const LikeSchema = new Schema(
 	{
@@ -24,5 +25,7 @@ const LikeSchema = new Schema(
 );
 
 LikeSchema.index({ userId: 1, likeRefId: 1 }, { unique: true });
+
+LikeSchema.plugin(sandboxPlugin);
 
 export default LikeSchema;

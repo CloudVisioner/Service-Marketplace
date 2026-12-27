@@ -123,7 +123,7 @@ beforeAll(async () => {
 	app = moduleRef.createNestApplication();
 	app.useGlobalPipes(createValidationPipe());
 	await app.init();
-	batch = new BatchService(Quote as any);
+	batch = new BatchService(Quote as any, conn);
 
 	for (const nick of ['buyA', 'prov1', 'prov2']) {
 		const r = await gql(`mutation($i:LoginInput!){login(input:$i){accessToken}}`, { i: { userNick: nick, userPassword: PASSWORD } });

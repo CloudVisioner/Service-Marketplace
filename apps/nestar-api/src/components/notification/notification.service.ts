@@ -12,12 +12,25 @@ import { SocketGateway } from '../../socket/socket.gateway';
 @Injectable()
 export class NotificationService {
 	// Valid notification types for MongoDB queries
-	private readonly validNotificationTypes = [NotificationType.QUOTE_SENT, NotificationType.QUOTE_ACCEPTED];
+	private readonly validNotificationTypes: NotificationType[] = Object.values(NotificationType);
 
 	constructor(
 		@InjectModel('Notification') private notificationModel: Model<Notification>,
 		@Inject(forwardRef(() => SocketGateway)) private socketGateway: SocketGateway,
 	) {}
+
+	/** For "something happened" messages: a failed notification must never undo or fail the action itself. */
+	public async notify(input: NotificationInput): Promise<void> {
+		try {
+			await this.createNotification(input);
+		} catch (err) {
+			console.log('Notification failed:', input.type, err.message);
+		}
+	}
+
+	public async removeForQuote(quoteId: any): Promise<void> {
+		await this.notificationModel.deleteMany({ relatedQuoteId: quoteId }).exec();
+	}
 
 	public async createNotification(input: NotificationInput): Promise<Notification> {
 		try {
@@ -34,6 +47,8 @@ export class NotificationService {
 					_id: result._id.toString(),
 					type: result.type,
 					message: result.message,
+					messageKey: input.messageKey,
+					messageArg: input.messageArg,
 					read: result.read,
 					createdAt: result.createdAt,
 				});

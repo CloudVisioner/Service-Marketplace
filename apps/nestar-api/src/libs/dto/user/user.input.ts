@@ -20,7 +20,7 @@ export class SignupInput {
 	userNick: string;
 
 	@IsNotEmpty()
-	@Length(5, 12)
+	@Length(5, 64)
 	@Field(() => String)
 	userPassword: string;
 
@@ -32,7 +32,7 @@ export class SignupInput {
 @InputType()
 export class UserInput {
 	@IsNotEmpty()
-	@Length(5, 12)
+	@Length(5, 64)
 	@Field(() => String)
 	userPassword: string;
 
@@ -84,7 +84,7 @@ export class LoginInput {
 	userNick: string;
 
 	@IsNotEmpty()
-	@Length(5, 12)
+	@Length(5, 64)
 	@Field(() => String)
 	userPassword: string;
 }

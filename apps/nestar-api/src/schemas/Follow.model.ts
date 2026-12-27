@@ -1,4 +1,5 @@
 import { Schema } from 'mongoose';
+import { sandboxPlugin } from '../demo/sandbox.plugin';
 
 const FollowSchema = new Schema(
 	{
@@ -18,5 +19,7 @@ const FollowSchema = new Schema(
 );
 
 FollowSchema.index({ followedOrgId: 1, followerUserId: 1 }, { unique: true });
+
+FollowSchema.plugin(sandboxPlugin);
 
 export default FollowSchema;

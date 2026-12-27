@@ -1,8 +1,17 @@
 import { Schema } from 'mongoose';
 import { ServiceRequestStatus, Urgency } from '../libs/enums/service-request.enum';
+import { sandboxPlugin } from '../demo/sandbox.plugin';
 
 const ServiceRequestSchema = new Schema(
 	{
+		/** Set only on demo records. The demo reset deletes these and nothing else. */
+		isDemo: { type: Boolean },
+
+		/** Hidden by an admin: others cannot see or act on it. Nothing is deleted. */
+		isHidden: { type: Boolean },
+		hiddenAt: { type: Date },
+		hiddenBy: { type: Schema.Types.ObjectId, ref: 'User' },
+
 		reqTitle: {
 			type: String,
 			required: true,
@@ -118,5 +127,7 @@ const ServiceRequestSchema = new Schema(
 ServiceRequestSchema.index({ reqCreatedByUserId: 1, reqStatus: 1 });
 ServiceRequestSchema.index({ reqBuyerOrgId: 1, reqStatus: 1 });
 ServiceRequestSchema.index({ reqCategory: 1, reqStatus: 1 });
+
+ServiceRequestSchema.plugin(sandboxPlugin);
 
 export default ServiceRequestSchema;

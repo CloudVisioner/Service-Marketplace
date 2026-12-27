@@ -1,8 +1,12 @@
 import { Schema } from 'mongoose';
 import { OrderStatus } from '../libs/enums/order.enum';
+import { sandboxPlugin } from '../demo/sandbox.plugin';
 
 const OrderSchema = new Schema(
 	{
+		/** Set only on demo records. The demo reset deletes these and nothing else. */
+		isDemo: { type: Boolean },
+
 		orderBuyerOrgId: {
 			type: Schema.Types.ObjectId,
 			required: true,
@@ -57,5 +61,7 @@ const OrderSchema = new Schema(
 OrderSchema.index({ orderQuoteId: 1 }, { unique: true });
 OrderSchema.index({ orderBuyerOrgId: 1, createdAt: -1 });
 OrderSchema.index({ orderProviderOrgId: 1, createdAt: -1 });
+
+OrderSchema.plugin(sandboxPlugin);
 
 export default OrderSchema;

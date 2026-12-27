@@ -8,6 +8,7 @@ import { ServiceRequestService } from './service-request.service';
 import { ServiceRequestResolver } from './service-request.resolver';
 import { AuthModule } from '../auth/auth.module';
 import { OrganizationModule } from '../organization/organization.module';
+import { NotificationModule } from '../notification/notification.module';
 
 @Module({
 	imports: [
@@ -31,6 +32,7 @@ import { OrganizationModule } from '../organization/organization.module';
 		]),
 		AuthModule,
 		OrganizationModule,
+		NotificationModule,
 	],
 	providers: [ServiceRequestResolver, ServiceRequestService],
 	exports: [ServiceRequestService],

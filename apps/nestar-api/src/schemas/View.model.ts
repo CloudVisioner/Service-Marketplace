@@ -1,5 +1,6 @@
 import { Schema } from 'mongoose';
 import { ViewGroup } from '../libs/enums/view.enum';
+import { sandboxPlugin } from '../demo/sandbox.plugin';
 
 const ViewSchema = new Schema(
 	{
@@ -24,5 +25,7 @@ const ViewSchema = new Schema(
 );
 
 ViewSchema.index({ userId: 1, viewRefId: 1 }, { unique: true });
+
+ViewSchema.plugin(sandboxPlugin);
 
 export default ViewSchema;

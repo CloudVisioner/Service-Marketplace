@@ -60,7 +60,10 @@ export class ServiceRequest {
 	reqCreatedByUserId?: mongoose.ObjectId; // Can be null for old records
 
 	@Field(() => Boolean, { nullable: true })
-	isFlagged?: boolean;
+	isHidden?: boolean;
+
+	@Field(() => Boolean, { nullable: true })
+	isDemo?: boolean;
 
 	@Field(() => Date)
 	createdAt: Date;

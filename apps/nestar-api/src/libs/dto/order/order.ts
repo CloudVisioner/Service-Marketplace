@@ -57,6 +57,9 @@ export class Order {
 
 	@Field(() => User, { nullable: true })
 	orderCreatedByUserData?: User;
+
+	@Field(() => Boolean, { nullable: true })
+	isDemo?: boolean;
 }
 
 @ObjectType()

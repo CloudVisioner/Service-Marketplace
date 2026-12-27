@@ -1,5 +1,6 @@
 import { Schema } from 'mongoose';
 import { UserRole, UserStatus, UserAuthType } from '../libs/enums/user.enum';
+import { sandboxPlugin } from '../demo/sandbox.plugin';
 
 const UserSchema = new Schema(
 	{
@@ -87,6 +88,9 @@ const UserSchema = new Schema(
 			required: true,
 		},
 
+		/** Set only on demo records. The demo reset deletes these and nothing else. */
+		isDemo: { type: Boolean },
+
 		deletedAt: {
 			type: Date,
 		},
@@ -96,5 +100,7 @@ const UserSchema = new Schema(
 
 // Compound indexes for search
 UserSchema.index({ userNick: 'text', userDescription: 'text' });
+
+UserSchema.plugin(sandboxPlugin);
 
 export default UserSchema;

@@ -1,3 +1,4 @@
+import { containsText } from '../../libs/search';
 import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, ObjectId } from 'mongoose';
@@ -9,6 +10,9 @@ import { Message } from '../../libs/enums/common.enum';
 import { T } from '../../libs/types/common';
 import { shapeIntoMongoObjectId } from '../../libs/config';
 import { assertValidDeadline } from './deadline';
+import { assertValidCategory } from './category';
+import { NotificationService } from '../notification/notification.service';
+import { NotificationType } from '../../libs/enums/notification.enum';
 import { jobVisibilityFilter, loadViewer, quoteVisibilityFilter, withVisibility } from './service-request-access';
 
 @Injectable()
@@ -17,6 +21,7 @@ export class ServiceRequestService {
 		@InjectModel('ServiceRequest') private serviceRequestModel: Model<ServiceRequest>,
 		@InjectModel('Organization') private organizationModel: Model<any>,
 		@InjectModel('User') private userModel: Model<any>,
+		private notificationService: NotificationService,
 		@InjectModel('Quote') private quoteModel: Model<any>,
 	) {}
 
@@ -56,40 +61,13 @@ export class ServiceRequestService {
 
 			// Check for duplicate service request: prevent same title for any user
 			// Escape special regex characters in the title
-			const escapedTitle = input.reqTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-			
-			// First check if the same user already has this title
-			const myExistingServiceRequest = await this.serviceRequestModel
-				.findOne({
-					reqCreatedByUserId: userIdObj,
-					reqBuyerOrgId: orgIdObj,
-					reqTitle: { $regex: new RegExp(`^${escapedTitle}$`, 'i') }, // Case-insensitive exact match
-					reqStatus: { $in: [ServiceRequestStatus.OPEN, ServiceRequestStatus.ACTIVE] }, // Only check active requests
-				})
-				.exec();
-
-			if (myExistingServiceRequest) {
-				throw new BadRequestException(
-					`You already have an active service request with the title "${input.reqTitle}". Please use the existing request or choose a different title.`,
-				);
-			}
-
-			// Then check if any other user has created a service request with the same title
-			const otherUserServiceRequest = await this.serviceRequestModel
-				.findOne({
-					reqTitle: { $regex: new RegExp(`^${escapedTitle}$`, 'i') }, // Case-insensitive exact match
-					reqStatus: { $in: [ServiceRequestStatus.OPEN, ServiceRequestStatus.ACTIVE] }, // Only check active requests
-					reqCreatedByUserId: { $ne: userIdObj }, // Different user
-				})
-				.exec();
-
-			if (otherUserServiceRequest) {
-				throw new BadRequestException(
-					`A service request with the title "${input.reqTitle}" already exists and is currently active. Please choose a different title to avoid confusion.`,
-				);
-			}
+			if (input.reqStatus === ServiceRequestStatus.OPEN) await this.assertNoOpenTitle(orgIdObj, input.reqTitle);
 
 			assertValidDeadline(input.reqDeadline);
+			assertValidCategory(input.reqCategory, input.reqSubCategory);
+			if (input.reqStatus && ![ServiceRequestStatus.DRAFT, ServiceRequestStatus.OPEN].includes(input.reqStatus)) {
+				throw new BadRequestException('A new request can only be saved as a draft or published.');
+			}
 
 			const serviceRequestData = {
 				reqTitle: input.reqTitle,
@@ -108,6 +86,7 @@ export class ServiceRequestService {
 				reqTotalViews: 0,
 				reqTotalQuotes: 0,
 				reqNewQuotesCount: 0,
+				...(user.isDemo && { isDemo: true }),
 			};
 
 			const result = await this.serviceRequestModel.create(serviceRequestData);
@@ -137,47 +116,27 @@ export class ServiceRequestService {
 			const requestIdObj = shapeIntoMongoObjectId(input._id);
 			const userIdObj = shapeIntoMongoObjectId(userId);
 
-			// Only a BUYER, and only a job of their own organization. Another buyer's job answers "not found".
+			// Only a BUYER, and only a job of their own company. Another buyer's job looks the same as a missing one.
 			const viewer = await loadViewer(this.userModel, userIdObj);
-			if (viewer.kind !== 'BUYER' || !viewer.orgId) {
-				throw new NotFoundException(Message.NO_DATA_FOUND);
-			}
 			const serviceRequest = await this.serviceRequestModel
-				.findOne({ _id: requestIdObj, reqBuyerOrgId: viewer.orgId })
+				.findOne({ _id: requestIdObj, reqBuyerOrgId: { $in: viewer.kind === 'BUYER' ? viewer.orgIds : [] } })
 				.exec();
 			if (!serviceRequest) {
-				throw new NotFoundException(Message.NO_DATA_FOUND);
+				throw new NotFoundException(Message.REQUEST_NOT_FOUND);
 			}
 
-			// CRITICAL: Only allow editing when status is DRAFT or OPEN
-			const currentStatus = serviceRequest.reqStatus;
 			const editableStatuses = [ServiceRequestStatus.DRAFT, ServiceRequestStatus.OPEN];
-			if (!editableStatuses.includes(currentStatus)) {
-				throw new BadRequestException(
-					`Cannot edit service request. Editing is only allowed when status is DRAFT or OPEN. Current status: ${currentStatus}`,
-				);
+			if (!editableStatuses.includes(serviceRequest.reqStatus)) {
+				const why = serviceRequest.reqStatus === ServiceRequestStatus.ACTIVE ? 'already in progress' : `already ${serviceRequest.reqStatus.toLowerCase()}`;
+				throw new BadRequestException(`This request can't be edited (it's ${why}).`);
 			}
 
 			// Build update object with only provided fields
 			const updateData: T = {};
 
 			if (input.reqTitle !== undefined) {
-				// Check for duplicate title if title is being changed
-				if (input.reqTitle !== serviceRequest.reqTitle) {
-					const escapedTitle = input.reqTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-					const existingRequest = await this.serviceRequestModel
-						.findOne({
-							reqTitle: { $regex: new RegExp(`^${escapedTitle}$`, 'i') },
-							reqStatus: { $in: [ServiceRequestStatus.OPEN, ServiceRequestStatus.ACTIVE] },
-							_id: { $ne: requestIdObj }, // Exclude current request
-						})
-						.exec();
-
-					if (existingRequest) {
-						throw new BadRequestException(
-							`A service request with the title "${input.reqTitle}" already exists and is currently active. Please choose a different title.`,
-						);
-					}
+				if (input.reqTitle !== serviceRequest.reqTitle && serviceRequest.reqStatus === ServiceRequestStatus.OPEN) {
+					await this.assertNoOpenTitle(serviceRequest.reqBuyerOrgId, input.reqTitle, requestIdObj);
 				}
 				updateData.reqTitle = input.reqTitle;
 			}
@@ -192,6 +151,11 @@ export class ServiceRequestService {
 
 			if (input.reqSubCategory !== undefined) {
 				updateData.reqSubCategory = input.reqSubCategory;
+			}
+
+			if (input.reqCategory !== undefined || input.reqSubCategory !== undefined) {
+				const subCategory = input.reqSubCategory !== undefined ? input.reqSubCategory : serviceRequest.reqSubCategory;
+				assertValidCategory(input.reqCategory ?? serviceRequest.reqCategory, subCategory);
 			}
 
 			if (input.reqBudgetRange !== undefined) {
@@ -256,8 +220,8 @@ export class ServiceRequestService {
 
 		if (input.search.text) {
 			match.$or = [
-				{ reqTitle: { $regex: input.search.text, $options: 'i' } },
-				{ reqDescription: { $regex: input.search.text, $options: 'i' } },
+				{ reqTitle: containsText(input.search.text) },
+				{ reqDescription: containsText(input.search.text) },
 			];
 		}
 
@@ -508,8 +472,13 @@ export class ServiceRequestService {
 		return serviceRequest;
 	}
 
-	public async getAllServiceRequests(userId: ObjectId | null, input: ServiceRequestInquiry): Promise<ServiceRequests> {
+	public async getAllServiceRequests(
+		userId: ObjectId | null,
+		input: ServiceRequestInquiry,
+		createdAt?: { $gte?: Date; $lte?: Date },
+	): Promise<ServiceRequests> {
 		const match: T = {};
+		if (createdAt) match.createdAt = createdAt;
 		const viewer = await loadViewer(this.userModel, userId);
 		const visibility = await jobVisibilityFilter(viewer, this.quoteModel);
 
@@ -534,10 +503,6 @@ export class ServiceRequestService {
 				{ reqTitle: { $regex: input.search.text, $options: 'i' } },
 				{ reqDescription: { $regex: input.search.text, $options: 'i' } },
 			];
-		}
-
-		if (input.search.isFlagged !== undefined && input.search.isFlagged !== null) {
-			match.isFlagged = input.search.isFlagged;
 		}
 
 		const sort: T = { [input?.sort ?? 'createdAt']: -1 };
@@ -668,6 +633,9 @@ export class ServiceRequestService {
 		}
 
 		const currentStatus = serviceRequest.reqStatus;
+		if (status === ServiceRequestStatus.OPEN && currentStatus === ServiceRequestStatus.DRAFT) {
+			await this.assertNoOpenTitle(serviceRequest.reqBuyerOrgId, serviceRequest.reqTitle, requestIdObj);
+		}
 
 		// Validate status transitions based on lifecycle
 		if (userRole === 'BUYER') {
@@ -732,8 +700,40 @@ export class ServiceRequestService {
 		if (!result) {
 			throw new InternalServerErrorException(Message.UPDATE_FAILED);
 		}
+		if (status === ServiceRequestStatus.CANCELLED) await this.closePendingQuotes(result, userId);
 
 		return result;
+	}
+
+	/** One buyer cannot have two OPEN requests with the same title. Other buyers' titles do not matter. */
+	private async assertNoOpenTitle(buyerOrgId: any, title: string, exceptId?: any): Promise<void> {
+		const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+		const same = await this.serviceRequestModel.exists({
+			reqBuyerOrgId: buyerOrgId,
+			reqStatus: ServiceRequestStatus.OPEN,
+			reqTitle: { $regex: new RegExp(`^${escaped}$`, 'i') },
+			...(exceptId && { _id: { $ne: exceptId } }),
+		});
+		if (same) throw new BadRequestException(`You already have an open request with the title "${title}". Choose a different title.`);
+	}
+
+	/** Nobody can accept a quote on a cancelled request, so its pending quotes are rejected and the providers told. */
+	private async closePendingQuotes(job: any, buyerId: any): Promise<void> {
+		const pending: any[] = await this.quoteModel.find({ quoteServiceReqId: job._id, quoteStatus: 'PENDING' }).lean().exec();
+		if (!pending.length) return;
+		await this.quoteModel.updateMany({ _id: { $in: pending.map((q) => q._id) }, quoteStatus: 'PENDING' }, { quoteStatus: 'REJECTED' });
+		for (const quote of pending) {
+			await this.notificationService.notify({
+				type: NotificationType.QUOTE_REJECTED,
+				message: `The request "${job.reqTitle}" was cancelled by the buyer.`,
+				messageKey: 'REQUEST_CANCELLED',
+				messageArg: job.reqTitle,
+				relatedQuoteId: quote._id,
+				senderUserId: buyerId,
+				receiverUserId: quote.quoteCreatedByUserId,
+				isDemo: job.isDemo,
+			});
+		}
 	}
 
 	// =========================================================================
@@ -891,7 +891,7 @@ export class ServiceRequestService {
 			total: Object.values(statusCounts).reduce((a: number, b: number) => a + b, 0),
 			open: statusCounts[ServiceRequestStatus.OPEN] || 0,
 			inProgress: statusCounts[ServiceRequestStatus.ACTIVE] || 0,
-			closed: (statusCounts[ServiceRequestStatus.CLOSED] || 0) + (statusCounts[ServiceRequestStatus.COMPLETED] || 0),
+			closed: statusCounts[ServiceRequestStatus.CLOSED] || 0,
 			draft: statusCounts[ServiceRequestStatus.DRAFT] || 0,
 			completed: statusCounts[ServiceRequestStatus.COMPLETED] || 0,
 			cancelled: statusCounts[ServiceRequestStatus.CANCELLED] || 0,
@@ -1000,69 +1000,11 @@ export class ServiceRequestService {
 		return org;
 	}
 
-	// ============================================================================
-	// ADMIN METHODS
-	// ============================================================================
-
-	/**
-	 * Admin: Get service request by ID (with all quotes)
-	 */
-	public async getServiceRequestByIdForAdmin(requestId: string): Promise<ServiceRequest> {
-		const requestIdObj = shapeIntoMongoObjectId(requestId);
-		return await this.getServiceRequest(null, requestIdObj);
-	}
-
 	/**
 	 * Admin: Close service request
 	 */
 	public async closeServiceRequestForAdmin(requestId: string, adminId: ObjectId): Promise<ServiceRequest> {
 		const requestIdObj = shapeIntoMongoObjectId(requestId);
 		return await this.updateServiceRequestStatus(requestIdObj, ServiceRequestStatus.CLOSED, adminId, 'ADMIN');
-	}
-
-	/**
-	 * Admin: Flag service request (creates dispute)
-	 */
-	public async flagServiceRequestForAdmin(requestId: string, reason: string, adminId: ObjectId): Promise<ServiceRequest> {
-		const requestIdObj = shapeIntoMongoObjectId(requestId);
-		const request = await this.serviceRequestModel.findById(requestIdObj).exec();
-
-		if (!request) {
-			throw new BadRequestException('Service request not found.');
-		}
-
-		// Set isFlagged to true and store flag details
-		const result = await this.serviceRequestModel.findByIdAndUpdate(
-			requestIdObj,
-			{
-				isFlagged: true,
-				flaggedAt: new Date(),
-				flaggedBy: adminId,
-				flagReason: reason,
-			},
-			{ new: true },
-		).exec();
-
-		if (!result) {
-			throw new InternalServerErrorException(Message.UPDATE_FAILED);
-		}
-
-		return result;
-	}
-
-	/**
-	 * Admin: Delete service request (hard delete)
-	 */
-	public async deleteServiceRequestForAdmin(requestId: string): Promise<boolean> {
-		const requestIdObj = shapeIntoMongoObjectId(requestId);
-		const doc = await this.serviceRequestModel.findById(requestIdObj).exec();
-		if (!doc) {
-			return false;
-		}
-		await this.serviceRequestModel.findByIdAndDelete(requestIdObj).exec();
-		await this.userModel
-			.updateOne({ _id: doc.reqCreatedByUserId, userTotalServiceRequests: { $gt: 0 } }, { $inc: { userTotalServiceRequests: -1 } })
-			.exec();
-		return true;
 	}
 }

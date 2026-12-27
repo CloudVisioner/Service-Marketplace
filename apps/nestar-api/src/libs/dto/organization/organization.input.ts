@@ -1,5 +1,5 @@
 import { Field, InputType, Int } from '@nestjs/graphql';
-import { IsNotEmpty, IsOptional, MaxLength, Min, Max } from 'class-validator';
+import { IsNotEmpty, IsOptional, MaxLength, Min, Max, IsString } from 'class-validator';
 import { OrganizationType, OrganizationStatus } from '../../enums/organization.enum';
 import { Category, SubCategory } from '../../enums/category.enum';
 
@@ -335,4 +335,10 @@ export class RateOrganizationInput {
 	@Max(5)
 	@Field(() => Int)
 	rating: number; // Rating from 1 to 5
+
+	@IsOptional()
+	@IsString()
+	@MaxLength(500)
+	@Field(() => String, { nullable: true })
+	comment?: string;
 }

@@ -1,8 +1,12 @@
 import { Schema } from 'mongoose';
 import { OrganizationType, OrganizationStatus } from '../libs/enums/organization.enum';
+import { sandboxPlugin } from '../demo/sandbox.plugin';
 
 const OrganizationSchema = new Schema(
 	{
+		/** Set only on demo records. The demo reset deletes these and nothing else. */
+		isDemo: { type: Boolean },
+
 		orgType: {
 			type: String,
 			enum: OrganizationType,
@@ -183,6 +187,16 @@ const OrganizationSchema = new Schema(
 			type: String,
 		},
 
+		orgServices: {
+			type: [{ _id: false, name: String, price: Number, unit: String }],
+			default: [],
+		},
+
+		orgPortfolio: {
+			type: [{ _id: false, title: String, image: String }],
+			default: [],
+		},
+
 		bio: {
 			type: String,
 		},
@@ -265,5 +279,7 @@ OrganizationSchema.index(
 
 // Drop old orgName index if it exists (migration helper)
 // Run this once in MongoDB: db.organizations.dropIndex("orgName_1")
+
+OrganizationSchema.plugin(sandboxPlugin);
 
 export default OrganizationSchema;

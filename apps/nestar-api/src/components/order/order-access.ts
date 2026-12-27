@@ -9,9 +9,9 @@ export function orderVisibilityFilter(viewer: Viewer): Record<string, any> {
 		case 'ADMIN':
 			return {};
 		case 'BUYER':
-			return viewer.orgId ? { orderBuyerOrgId: viewer.orgId } : { _id: { $in: [] } };
+			return { orderBuyerOrgId: { $in: viewer.orgIds } };
 		case 'PROVIDER':
-			return viewer.orgId ? { orderProviderOrgId: viewer.orgId } : { _id: { $in: [] } };
+			return { orderProviderOrgId: { $in: viewer.orgIds } };
 		default:
 			return { _id: { $in: [] } };
 	}
