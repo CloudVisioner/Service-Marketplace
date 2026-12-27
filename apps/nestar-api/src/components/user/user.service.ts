@@ -1,14 +1,19 @@
-import { BadRequestException, Injectable, InternalServerErrorException } from '@nestjs/common';
+import { MSG_SUSPENDED, isAccountSuspended } from '../../libs/account-status';
+import { BadRequestException, Injectable, InternalServerErrorException, UnauthorizedException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, ObjectId } from 'mongoose';
-import { User, Users, SignupResponse } from '../../libs/dto/user/user';
-import { LoginInput, UserInput, UsersInquiry, SignupInput, ChangePasswordInput, UpdateProviderProfileInput } from '../../libs/dto/user/user.input';
+import { User, SignupResponse } from '../../libs/dto/user/user';
+import { LoginInput, UserInput, SignupInput, ChangePasswordInput, UpdateProviderProfileInput } from '../../libs/dto/user/user.input';
 import { UserStatus, UserRole, UserAuthType } from '../../libs/enums/user.enum';
-import { Direction, Message } from '../../libs/enums/common.enum';
+import { Message } from '../../libs/enums/common.enum';
 import { AuthService } from '../auth/auth.service';
 import { UserUpdate } from '../../libs/dto/user/user.update';
 import { T } from '../../libs/types/common';
 import { LikeService } from '../like/like.service';
+import { isDemoMode, isReservedNick } from '../../demo/demo-accounts';
+import { createSandbox, endSandbox } from '../../demo/sandbox';
+import { runAsSystem } from '../../demo/sandbox-context';
+import { siteUrl } from '../../demo/demo-data';
 import { shapeIntoMongoObjectId } from '../../libs/config';
 
 @Injectable()
@@ -30,7 +35,8 @@ export class UserService {
 			userEmail: input.userEmail,
 			userNick: input.userNick,
 			userPassword: input.userPassword,
-			userRole: input.userRole || UserRole.BUYER,
+			// A visitor can only become a buyer or a provider, never an admin.
+			userRole: input.userRole === UserRole.PROVIDER ? UserRole.PROVIDER : UserRole.BUYER,
 			userAuthType: UserAuthType.EMAIL,
 		};
 
@@ -39,6 +45,8 @@ export class UserService {
 		if (existingEmail) {
 			throw new BadRequestException('Email already registered. Please use a different email or login.');
 		}
+
+		if (isReservedNick(userInput.userNick)) throw new BadRequestException('This user nick is reserved. Please use a different one.');
 
 		// Check for duplicate user nick
 		const existingNick = await this.userModel.findOne({ userNick: userInput.userNick }).exec();
@@ -124,12 +132,12 @@ export class UserService {
 
 		if (!userWithPassword || userWithPassword.userStatus === UserStatus.DELETE) {
 			throw new InternalServerErrorException(Message.NO_USER_NICK);
-		} else if (userWithPassword.userStatus === UserStatus.BLOCK) {
-			throw new InternalServerErrorException(Message.BLOCKED_USER);
 		}
 
 		const isMatch = await this.authService.comparePassword(userPassword, userWithPassword.userPassword);
 		if (!isMatch) throw new InternalServerErrorException(Message.WRONG_PASSWORD);
+		// Said only after the right password, so it tells a stranger nothing.
+		if (await isAccountSuspended(this.userModel.db, userWithPassword)) throw new UnauthorizedException(MSG_SUSPENDED);
 
 		// Fetch full user data with organization populated
 		const fullUser = await this.userModel
@@ -158,12 +166,48 @@ export class UserService {
 		return result;
 	}
 
-	public async updateUser(userId: ObjectId, input: UserUpdate): Promise<User> {
-		// Convert organizationId string to ObjectId if provided
-		const updateData: any = { ...input };
-		if (input.userOrganizationId) {
-			updateData.userOrganizationId = shapeIntoMongoObjectId(input.userOrganizationId);
+	public async demoLoginAvailable(): Promise<boolean> {
+		if (!isDemoMode()) return false;
+		return !!(await this.userModel.exists({ isDemo: true, demoSandboxId: null, userNick: /^showcase-/ }));
+	}
+
+	/** A new temporary account in its own sandbox, without a password. */
+	public async demoLogin(role: string, ip: string): Promise<User> {
+		if ((role !== 'BUYER' && role !== 'PROVIDER') || !(await this.demoLoginAvailable())) {
+			throw new BadRequestException('The demo is not available right now.');
 		}
+		const { userId } = await createSandbox(this.userModel.db, role, ip, siteUrl());
+		// This request is public, so the new sandbox account is only visible to system code.
+		const user: any = await runAsSystem(async () => await this.userModel.findById(userId).lean().exec());
+		user.accessToken = await this.authService.createUserToken(user);
+		return user;
+	}
+
+	/**
+	 * The other account of the SAME sandbox. Both ids come from the logged-in user, so a real account
+	 * (no sandbox) or another visitor's sandbox can never be reached.
+	 */
+	public async demoSwitchRole(sandboxId: string | undefined, role: string | undefined): Promise<User> {
+		const other = role === 'BUYER' ? 'PROVIDER' : role === 'PROVIDER' ? 'BUYER' : null;
+		const user: any = sandboxId && other ? await this.userModel.findOne({ demoSandboxId: sandboxId, userRole: other as UserRole }).lean().exec() : null;
+		if (!user) throw new BadRequestException('The demo is not available right now.');
+		user.accessToken = await this.authService.createUserToken(user);
+		return user;
+	}
+
+	/** Logout of a demo visitor: the sandbox id comes from the logged-in user, never from the request. */
+	public async endDemo(sandboxId: string | undefined): Promise<boolean> {
+		if (!sandboxId) return false;
+		await endSandbox(this.userModel.db, sandboxId);
+		return true;
+	}
+
+	/** Only profile fields. Role, status, organization and password can never be changed through this. */
+	public async updateUser(userId: ObjectId, input: UserUpdate): Promise<User> {
+		const allowed = ['userEmail', 'userPhone', 'userNick', 'userImage', 'userDescription', 'userLanguages'] as const;
+		const updateData: any = {};
+		for (const key of allowed) if (input[key] !== undefined) updateData[key] = input[key];
+		if (updateData.userNick && isReservedNick(updateData.userNick)) throw new BadRequestException('This user nick is reserved.');
 
 		// Update the user
 		await this.userModel
@@ -261,83 +305,6 @@ export class UserService {
 		const result = targetUser[0];
 
 		// Users cannot be viewed, liked, or followed - removed
-		return result;
-	}
-
-	// Removed: likeTargetUser - Users cannot be liked, only SERVICE_PROVIDER organizations can be liked
-	// Removed: checkSubscription - Users cannot be followed, only organizations can be followed
-
-	public async getAllUsersByAdmin(input: UsersInquiry): Promise<Users> {
-		const { userStatus, userRole, text } = input.search;
-		const match: T = {};
-		const sort: T = { [input?.sort ?? 'createdAt']: input?.direction ?? Direction.DESC };
-
-		if (userStatus) match.userStatus = userStatus;
-		if (userRole) match.userRole = userRole;
-		if (text) match.userNick = { $regex: new RegExp(text, 'i') };
-		console.log('match:', match);
-
-		const result = await this.userModel
-			.aggregate([
-				{ $match: match },
-				{ $sort: sort },
-				{
-					$facet: {
-						list: [
-							{ $skip: (input.page - 1) * input.limit },
-							{ $limit: input.limit },
-							{
-								$lookup: {
-									from: 'serviceRequests',
-									localField: '_id',
-									foreignField: 'reqCreatedByUserId',
-									as: 'serviceRequests',
-								},
-							},
-							{
-								$lookup: {
-									from: 'quotes',
-									localField: '_id',
-									foreignField: 'quoteCreatedByUserId',
-									as: 'quotes',
-								},
-							},
-							{
-								$lookup: {
-									from: 'organizations',
-									localField: '_id',
-									foreignField: 'orgOwnerUserId',
-									as: 'organizations',
-								},
-							},
-							{
-								$addFields: {
-									userTotalServiceRequests: { $size: { $ifNull: ['$serviceRequests', []] } },
-									userTotalQuotes: { $size: { $ifNull: ['$quotes', []] } },
-									userOrgCount: { $size: { $ifNull: ['$organizations', []] } },
-								},
-							},
-							{
-								$project: {
-									serviceRequests: 0,
-									quotes: 0,
-									organizations: 0,
-								},
-							},
-						],
-						metaCounter: [{ $count: 'total' }],
-					},
-				},
-			])
-			.exec();
-		if (!result.length) throw new InternalServerErrorException(Message.NO_DATA_FOUND);
-
-		return result[0];
-	}
-
-	public async updateUserByAdmin(input: UserUpdate): Promise<User> {
-		const result: User = await this.userModel.findOneAndUpdate({ _id: input._id }, input, { new: true }).exec();
-		if (!result) throw new InternalServerErrorException(Message.UPDATE_FAILED);
 		return result;
 	}
 

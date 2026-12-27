@@ -1,4 +1,4 @@
-import { Field, InputType, Int } from '@nestjs/graphql';
+import { Field, InputType, Int, registerEnumType } from '@nestjs/graphql';
 import { IsNotEmpty, IsOptional, Min, Max, IsEmail, IsEnum, IsDateString, IsIn, MaxLength, MinLength } from 'class-validator';
 import { UserRole, UserStatus } from '../../enums/user.enum';
 import { OrganizationStatus } from '../../enums/organization.enum';
@@ -6,7 +6,6 @@ import { ServiceRequestStatus } from '../../enums/service-request.enum';
 import { QuoteStatus } from '../../enums/quote.enum';
 import { OrderStatus } from '../../enums/order.enum';
 import { ArticleStatus } from '../../enums/admin.enum';
-import { DisputeType, DisputeStatus } from '../../enums/admin.enum';
 
 // ============================================================================
 // USER MANAGEMENT INPUTS
@@ -14,14 +13,6 @@ import { DisputeType, DisputeStatus } from '../../enums/admin.enum';
 
 @InputType()
 export class GetAllUsersSearch {
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	userNick?: string;
-
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	userEmail?: string;
-
 	@IsOptional()
 	@IsEnum(UserRole)
 	@Field(() => UserRole, { nullable: true })
@@ -41,6 +32,11 @@ export class GetAllUsersSearch {
 	@IsDateString()
 	@Field(() => Date, { nullable: true })
 	createdAtTo?: Date;
+
+	@IsOptional()
+	@MaxLength(100)
+	@Field(() => String, { nullable: true })
+	text?: string;
 }
 
 @InputType()
@@ -81,10 +77,6 @@ export class GetAllOrganizationsSearch {
 	organizationStatus?: OrganizationStatus;
 
 	@IsOptional()
-	@Field(() => Boolean, { nullable: true })
-	isFlagged?: boolean;
-
-	@IsOptional()
 	@Field(() => String, { nullable: true })
 	organizationCountry?: string;
 
@@ -117,40 +109,6 @@ export class GetAllOrganizationsInput {
 	search?: GetAllOrganizationsSearch;
 }
 
-@InputType()
-export class RejectOrganizationInput {
-	@IsNotEmpty()
-	@Field(() => String)
-	organizationId: string;
-
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	reason?: string;
-}
-
-@InputType()
-export class UpdateOrganizationInput {
-	@IsNotEmpty()
-	@Field(() => String)
-	organizationId: string;
-
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	organizationName?: string;
-
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	organizationDescription?: string;
-
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	organizationWebsite?: string;
-
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	organizationIndustry?: string;
-}
-
 // ============================================================================
 // SERVICE REQUEST MANAGEMENT INPUTS
 // ============================================================================
@@ -165,10 +123,6 @@ export class GetAllServiceRequestsSearch {
 	@IsEnum(ServiceRequestStatus)
 	@Field(() => ServiceRequestStatus, { nullable: true })
 	reqStatus?: ServiceRequestStatus;
-
-	@IsOptional()
-	@Field(() => Boolean, { nullable: true })
-	isFlagged?: boolean;
 
 	@IsOptional()
 	@Field(() => String, { nullable: true })
@@ -203,17 +157,6 @@ export class GetAllServiceRequestsInput {
 	search?: GetAllServiceRequestsSearch;
 }
 
-@InputType()
-export class FlagServiceRequestInput {
-	@IsNotEmpty()
-	@Field(() => String)
-	requestId: string;
-
-	@IsNotEmpty()
-	@Field(() => String)
-	reason: string;
-}
-
 // ============================================================================
 // QUOTE MANAGEMENT INPUTS
 // ============================================================================
@@ -224,14 +167,6 @@ export class GetAllQuotesSearch {
 	@IsEnum(QuoteStatus)
 	@Field(() => QuoteStatus, { nullable: true })
 	quoteStatus?: QuoteStatus;
-
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	providerOrgId?: string;
-
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	serviceRequestId?: string;
 
 	@IsOptional()
 	@Field(() => Int, { nullable: true })
@@ -252,8 +187,9 @@ export class GetAllQuotesSearch {
 	createdAtTo?: Date;
 
 	@IsOptional()
-	@Field(() => Boolean, { nullable: true })
-	isFlagged?: boolean;
+	@MaxLength(100)
+	@Field(() => String, { nullable: true })
+	text?: string;
 }
 
 @InputType()
@@ -274,17 +210,6 @@ export class GetAllQuotesInput {
 	search?: GetAllQuotesSearch;
 }
 
-@InputType()
-export class FlagQuoteInput {
-	@IsNotEmpty()
-	@Field(() => String)
-	quoteId: string;
-
-	@IsNotEmpty()
-	@Field(() => String)
-	reason: string;
-}
-
 // ============================================================================
 // ORDER MANAGEMENT INPUTS
 // ============================================================================
@@ -295,14 +220,6 @@ export class GetAllOrdersSearch {
 	@IsEnum(OrderStatus)
 	@Field(() => OrderStatus, { nullable: true })
 	orderStatus?: OrderStatus;
-
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	buyerOrgId?: string;
-
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	providerOrgId?: string;
 
 	@IsOptional()
 	@Field(() => Int, { nullable: true })
@@ -321,6 +238,11 @@ export class GetAllOrdersSearch {
 	@IsDateString()
 	@Field(() => Date, { nullable: true })
 	createdAtTo?: Date;
+
+	@IsOptional()
+	@MaxLength(100)
+	@Field(() => String, { nullable: true })
+	text?: string;
 }
 
 @InputType()
@@ -505,85 +427,6 @@ export class UpdateArticleInput {
 }
 
 // ============================================================================
-// DISPUTE MANAGEMENT INPUTS
-// ============================================================================
-
-@InputType()
-export class GetAllDisputesSearch {
-	@IsOptional()
-	@IsEnum(DisputeType)
-	@Field(() => DisputeType, { nullable: true })
-	disputeType?: DisputeType;
-
-	@IsOptional()
-	@IsEnum(DisputeStatus)
-	@Field(() => DisputeStatus, { nullable: true })
-	disputeStatus?: DisputeStatus;
-
-	@IsOptional()
-	@IsDateString()
-	@Field(() => Date, { nullable: true })
-	createdAtFrom?: Date;
-
-	@IsOptional()
-	@IsDateString()
-	@Field(() => Date, { nullable: true })
-	createdAtTo?: Date;
-}
-
-@InputType()
-export class GetAllDisputesInput {
-	@IsNotEmpty()
-	@Min(1)
-	@Field(() => Int)
-	page: number;
-
-	@IsNotEmpty()
-	@Min(1)
-	@Max(100)
-	@Field(() => Int)
-	limit: number;
-
-	@IsOptional()
-	@Field(() => GetAllDisputesSearch, { nullable: true })
-	search?: GetAllDisputesSearch;
-}
-
-@InputType()
-export class ChangeDisputeStatusInput {
-	@IsNotEmpty()
-	@Field(() => String)
-	disputeId: string;
-
-	@IsNotEmpty()
-	@IsEnum(DisputeStatus)
-	@Field(() => DisputeStatus)
-	disputeStatus: DisputeStatus;
-}
-
-@InputType()
-export class AddDisputeAdminNotesInput {
-	@IsNotEmpty()
-	@Field(() => String)
-	disputeId: string;
-
-	@IsNotEmpty()
-	@Field(() => String)
-	adminNotes: string;
-}
-
-@InputType()
-export class ResolveDisputeInput {
-	@IsNotEmpty()
-	@Field(() => String)
-	disputeId: string;
-
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	resolutionNotes?: string;
-}
-
-// ============================================================================
 // AUDIT LOG INPUTS
 // ============================================================================
 
@@ -632,183 +475,6 @@ export class GetAuditLogsInput {
 	@IsOptional()
 	@Field(() => GetAuditLogsSearch, { nullable: true })
 	search?: GetAuditLogsSearch;
-}
-
-@InputType()
-export class CreateAuditLogInput {
-	@IsNotEmpty()
-	@Field(() => String)
-	action: string; // AuditAction enum
-
-	@IsNotEmpty()
-	@Field(() => String)
-	targetType: string; // AuditTargetType enum
-
-	@IsNotEmpty()
-	@Field(() => String)
-	targetId: string;
-
-	@IsNotEmpty()
-	@Field(() => String)
-	targetName: string;
-
-	@IsNotEmpty()
-	@Field(() => String)
-	details: string;
-
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	metadata?: string; // JSON string
-}
-
-// ============================================================================
-// ADMIN MANAGEMENT INPUTS
-// ============================================================================
-
-@InputType()
-export class GetAllAdminsSearch {
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	userNick?: string;
-
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	userEmail?: string;
-
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	role?: 'ADMIN' | 'SUPER_ADMIN' | 'CONTENT_ADMIN';
-}
-
-@InputType()
-export class GetAllAdminsInput {
-	@IsOptional()
-	@Min(1)
-	@Field(() => Int, { nullable: true })
-	page?: number;
-
-	@IsOptional()
-	@Min(1)
-	@Max(100)
-	@Field(() => Int, { nullable: true })
-	limit?: number;
-
-	@IsOptional()
-	@Field(() => GetAllAdminsSearch, { nullable: true })
-	search?: GetAllAdminsSearch;
-}
-
-@InputType()
-export class InviteAdminInput {
-	@IsNotEmpty()
-	@IsEmail()
-	@Field(() => String)
-	userEmail: string;
-
-	@IsNotEmpty()
-	@Field(() => String)
-	role: 'ADMIN' | 'CONTENT_ADMIN'; // SUPER_ADMIN cannot be assigned via invite
-}
-
-// ============================================================================
-// PLATFORM SETTINGS INPUTS
-// ============================================================================
-
-@InputType()
-export class UpdatePlatformSettingsInput {
-	@IsNotEmpty()
-	@Field(() => String)
-	siteName: string;
-
-	@IsOptional()
-	@IsEmail()
-	@Field(() => String, { nullable: true })
-	supportEmail?: string;
-
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	quoteRulesText?: string;
-
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	termsLink?: string;
-
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	privacyLink?: string;
-}
-
-// ============================================================================
-// CUSTOMER SUPPORT CENTER INPUTS
-// ============================================================================
-
-@InputType()
-export class CSQuickAccessCardInput {
-	@IsNotEmpty()
-	@Field(() => String)
-	title: string;
-
-	@IsNotEmpty()
-	@Field(() => String)
-	description: string;
-
-	@IsNotEmpty()
-	@Field(() => String)
-	icon: string;
-
-	@IsNotEmpty()
-	@Field(() => String)
-	link: string;
-
-	@IsNotEmpty()
-	@Field(() => String)
-	color: string;
-}
-
-@InputType()
-export class CSContactMethodInput {
-	@IsNotEmpty()
-	@Field(() => String)
-	type: string;
-
-	@IsNotEmpty()
-	@Field(() => String)
-	label: string;
-
-	@IsNotEmpty()
-	@Field(() => String)
-	value: string;
-
-	@IsNotEmpty()
-	@Field(() => String)
-	availability: string;
-
-	@IsNotEmpty()
-	@Field(() => String)
-	icon: string;
-}
-
-@InputType()
-export class UpdateCSCenterContentInput {
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	heroTitle?: string;
-
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	heroDescription?: string;
-
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	heroImage?: string;
-
-	@IsOptional()
-	@Field(() => [CSQuickAccessCardInput], { nullable: true })
-	quickAccessCards?: CSQuickAccessCardInput[];
-
-	@IsOptional()
-	@Field(() => [CSContactMethodInput], { nullable: true })
-	contactMethods?: CSContactMethodInput[];
 }
 
 @InputType()
@@ -914,4 +580,34 @@ export class CreateSupportRequestInput {
 	@MaxLength(2000)
 	@Field(() => String)
 	message: string;
+}
+
+// ============================================================================
+// REVIEWS AND HIDDEN CONTENT
+// ============================================================================
+
+export enum HideableContent {
+	REQUEST = 'REQUEST',
+	QUOTE = 'QUOTE',
+	REVIEW = 'REVIEW',
+}
+registerEnumType(HideableContent, { name: 'HideableContent' });
+
+@InputType()
+export class GetAllReviewsInput {
+	@IsNotEmpty()
+	@Min(1)
+	@Field(() => Int)
+	page: number;
+
+	@IsNotEmpty()
+	@Min(1)
+	@Max(100)
+	@Field(() => Int)
+	limit: number;
+
+	@IsOptional()
+	@MaxLength(100)
+	@Field(() => String, { nullable: true })
+	text?: string;
 }

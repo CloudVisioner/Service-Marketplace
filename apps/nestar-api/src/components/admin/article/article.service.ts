@@ -1,3 +1,4 @@
+import { sanitizeArticle } from '../../../libs/sanitize-article';
 import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, ObjectId } from 'mongoose';
@@ -207,7 +208,7 @@ export class ArticleService {
 				title: input.title,
 				slug,
 				shortDescription: input.shortDescription,
-				body: input.body,
+				body: sanitizeArticle(input.body),
 				thumbnail: input.thumbnail,
 				articleCoverImage: input.articleCoverImage,
 				tags: input.tags || [],
@@ -263,7 +264,7 @@ export class ArticleService {
 			}
 
 			if (input.body !== undefined) {
-				updateData.body = input.body;
+				updateData.body = sanitizeArticle(input.body);
 			}
 
 			if (input.thumbnail !== undefined) {

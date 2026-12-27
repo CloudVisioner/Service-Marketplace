@@ -4,9 +4,7 @@ import { UseGuards } from '@nestjs/common';
 import { ObjectId } from 'mongoose';
 import { AdminService } from './admin.service';
 import { ArticleService } from './article/article.service';
-import { DisputeService } from './dispute/dispute.service';
 import { AuditService } from './audit/audit.service';
-import { PlatformSettingsService } from './platform/platform.service';
 import { CustomerSupportService } from './customer-support/customer-support.service';
 import { ServiceRequestService } from '../service-request/service-request.service';
 import { QuoteService } from '../quote/quote.service';
@@ -15,75 +13,21 @@ import { AuthService } from '../auth/auth.service';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { AdminGuard } from '../auth/guards/admin.guard';
 import { AuthUser } from '../auth/decorators/authUser.decorator';
-import { Roles } from '../auth/decorators/roles.decorator';
-import { UserRole } from '../../libs/enums/user.enum';
-import {
-	GetAllUsersInput,
-	GetAllOrganizationsInput,
-	RejectOrganizationInput,
-	UpdateOrganizationInput,
-	GetAllServiceRequestsInput,
-	FlagServiceRequestInput,
-	GetAllQuotesInput,
-	FlagQuoteInput,
-	GetAllOrdersInput,
-	ChangeOrderStatusInput,
-	AddOrderAdminNotesInput,
-	GetAllArticlesInput,
-	CreateArticleInput,
-	UpdateArticleInput,
-	GetAllDisputesInput,
-	ChangeDisputeStatusInput,
-	AddDisputeAdminNotesInput,
-	ResolveDisputeInput,
-	GetAuditLogsInput,
-	GetAllAdminsInput,
-	InviteAdminInput,
-	UpdatePlatformSettingsInput,
-	UpdateCSCenterContentInput,
-	CreateCSFAQInput,
-	CreateSupportRequestInput,
-	UpdateCSFAQInput,
-	AdminLoginInput,
-	AdminSignupInput,
-} from '../../libs/dto/admin/admin.input';
-import {
-	GetAllUsersResponse,
-	GetAllOrganizationsResponse,
-	AdminOrganization,
-	GetAllServiceRequestsResponse,
-	GetAllQuotesResponse,
-	GetAllOrdersResponse,
-	GetAllArticlesResponse,
-	Article,
-	GetAllDisputesResponse,
-	Dispute,
-	GetAuditLogsResponse,
-	GetAllAdminsResponse,
-	InviteAdminResponse,
-	PlatformSettings,
-	CSCenterContent,
-	CSFAQ,
-	SupportRequest,
-	GetSupportRequestsResponse,
-	DashboardStatistics,
-	AdminLoginResponse,
-	SuccessResponse,
-} from '../../libs/dto/admin/admin.output';
+import { GetAllUsersInput, GetAllOrganizationsInput, GetAllServiceRequestsInput, GetAllQuotesInput, GetAllOrdersInput, ChangeOrderStatusInput, AddOrderAdminNotesInput, GetAllArticlesInput, CreateArticleInput, UpdateArticleInput, GetAuditLogsInput, CreateCSFAQInput, CreateSupportRequestInput, UpdateCSFAQInput, AdminLoginInput, AdminSignupInput, GetAllReviewsInput, HideableContent } from '../../libs/dto/admin/admin.input';
+import { GetAllUsersResponse, GetAllOrganizationsResponse, AdminOrganization, GetAllServiceRequestsResponse, GetAllQuotesResponse, GetAllOrdersResponse, GetAllArticlesResponse, Article, GetAuditLogsResponse, CSCenterContent, CSFAQ, SupportRequest, GetSupportRequestsResponse, DashboardStatistics, AdminLoginResponse, SuccessResponse, GetAllReviewsResponse } from '../../libs/dto/admin/admin.output';
 import { User } from '../../libs/dto/user/user';
 import { ServiceRequest } from '../../libs/dto/service-request/service-request';
 import { Quote } from '../../libs/dto/quote/quote';
 import { Order } from '../../libs/dto/order/order';
-import { shapeIntoMongoObjectId } from '../../libs/config';
+import { AuditAction, AuditTargetType } from '../../libs/enums/admin.enum';
+import { createdRange } from '../../libs/created-range';
 
 @Resolver()
 export class AdminResolver {
 	constructor(
 		private readonly adminService: AdminService,
 		private readonly articleService: ArticleService,
-		private readonly disputeService: DisputeService,
 		private readonly auditService: AuditService,
-		private readonly platformSettingsService: PlatformSettingsService,
 		private readonly customerSupportService: CustomerSupportService,
 		private readonly serviceRequestService: ServiceRequestService,
 		private readonly quoteService: QuoteService,
@@ -172,11 +116,14 @@ export class AdminResolver {
 	}
 
 	@UseGuards(AuthGuard, AdminGuard)
-	@Mutation(() => SuccessResponse)
-	public async resetUserPassword(@Args('userId') userId: string): Promise<SuccessResponse> {
-		console.log('Mutation: resetUserPassword');
-		const result = await this.adminService.resetUserPassword(userId);
-		return { success: result.success };
+	@Mutation(() => User)
+	public async setUserAdmin(
+		@Args('userId') userId: string,
+		@Args('makeAdmin') makeAdmin: boolean,
+		@AuthUser('_id') adminId: ObjectId,
+	): Promise<User> {
+		console.log('Mutation: setUserAdmin');
+		return await this.adminService.setUserAdmin(userId, makeAdmin, adminId);
 	}
 
 	// ============================================================================
@@ -191,33 +138,6 @@ export class AdminResolver {
 	}
 
 	@UseGuards(AuthGuard, AdminGuard)
-	@Query(() => AdminOrganization)
-	public async getOrganizationById(@Args('organizationId') organizationId: string): Promise<any> {
-		console.log('Query: getOrganizationById');
-		return await this.adminService.getOrganizationById(organizationId);
-	}
-
-	@UseGuards(AuthGuard, AdminGuard)
-	@Mutation(() => AdminOrganization)
-	public async approveOrganization(
-		@Args('organizationId') organizationId: string,
-		@AuthUser('_id') adminId: ObjectId,
-	): Promise<any> {
-		console.log('Mutation: approveOrganization');
-		return await this.adminService.approveOrganization(organizationId, adminId);
-	}
-
-	@UseGuards(AuthGuard, AdminGuard)
-	@Mutation(() => AdminOrganization)
-	public async rejectOrganization(
-		@Args('input') input: RejectOrganizationInput,
-		@AuthUser('_id') adminId: ObjectId,
-	): Promise<any> {
-		console.log('Mutation: rejectOrganization');
-		return await this.adminService.rejectOrganization(input, adminId);
-	}
-
-	@UseGuards(AuthGuard, AdminGuard)
 	@Mutation(() => AdminOrganization)
 	public async suspendOrganization(
 		@Args('organizationId') organizationId: string,
@@ -229,12 +149,35 @@ export class AdminResolver {
 
 	@UseGuards(AuthGuard, AdminGuard)
 	@Mutation(() => AdminOrganization)
-	public async updateOrganization(
-		@Args('input') input: UpdateOrganizationInput,
+	public async activateOrganization(
+		@Args('organizationId') organizationId: string,
 		@AuthUser('_id') adminId: ObjectId,
 	): Promise<any> {
-		console.log('Mutation: updateOrganization');
-		return await this.adminService.updateOrganization(input, adminId);
+		console.log('Mutation: activateOrganization');
+		return await this.adminService.activateOrganization(organizationId, adminId);
+	}
+
+	// ============================================================================
+	// HIDDEN CONTENT AND REVIEWS
+	// ============================================================================
+
+	@UseGuards(AuthGuard, AdminGuard)
+	@Mutation(() => SuccessResponse)
+	public async setContentHidden(
+		@Args('type', { type: () => HideableContent }) type: HideableContent,
+		@Args('id') id: string,
+		@Args('hidden') hidden: boolean,
+		@AuthUser('_id') adminId: ObjectId,
+	): Promise<SuccessResponse> {
+		console.log('Mutation: setContentHidden');
+		return { success: await this.adminService.setContentHidden(type, id, hidden, adminId) };
+	}
+
+	@UseGuards(AuthGuard, AdminGuard)
+	@Query(() => GetAllReviewsResponse)
+	public async getAllReviews(@Args('input') input: GetAllReviewsInput): Promise<GetAllReviewsResponse> {
+		console.log('Query: getAllReviews');
+		return await this.adminService.getAllReviews(input);
 	}
 
 	// ============================================================================
@@ -256,17 +199,9 @@ export class AdminResolver {
 				reqStatus: input.search?.reqStatus,
 				reqBuyerOrgId: input.search?.buyerOrgId,
 				text: input.search?.reqTitle,
-				isFlagged: input.search?.isFlagged,
 			},
 		};
-		return await this.serviceRequestService.getAllServiceRequests(adminId, serviceRequestInquiry);
-	}
-
-	@UseGuards(AuthGuard, AdminGuard)
-	@Query(() => ServiceRequest)
-	public async getServiceRequestById(@Args('requestId') requestId: string): Promise<ServiceRequest> {
-		console.log('Query: getServiceRequestById');
-		return await this.serviceRequestService.getServiceRequestByIdForAdmin(requestId);
+		return await this.serviceRequestService.getAllServiceRequests(adminId, serviceRequestInquiry, createdRange(input.search));
 	}
 
 	@UseGuards(AuthGuard, AdminGuard)
@@ -276,25 +211,9 @@ export class AdminResolver {
 		@AuthUser('_id') adminId: ObjectId,
 	): Promise<ServiceRequest> {
 		console.log('Mutation: closeServiceRequest');
-		return await this.serviceRequestService.closeServiceRequestForAdmin(requestId, adminId);
-	}
-
-	@UseGuards(AuthGuard, AdminGuard)
-	@Mutation(() => ServiceRequest)
-	public async flagServiceRequest(
-		@Args('input') input: FlagServiceRequestInput,
-		@AuthUser('_id') adminId: ObjectId,
-	): Promise<ServiceRequest> {
-		console.log('Mutation: flagServiceRequest');
-		return await this.serviceRequestService.flagServiceRequestForAdmin(input.requestId, input.reason, adminId);
-	}
-
-	@UseGuards(AuthGuard, AdminGuard)
-	@Mutation(() => SuccessResponse)
-	public async deleteServiceRequest(@Args('requestId') requestId: string): Promise<SuccessResponse> {
-		console.log('Mutation: deleteServiceRequest');
-		const result = await this.serviceRequestService.deleteServiceRequestForAdmin(requestId);
-		return { success: result };
+		const result: any = await this.serviceRequestService.closeServiceRequestForAdmin(requestId, adminId);
+		await this.auditService.logAction(AuditAction.REQUEST_CLOSED, AuditTargetType.SERVICE_REQUEST, result._id, String(result.reqTitle).slice(0, 80), 'Closed by admin', adminId);
+		return result;
 	}
 
 	// ============================================================================
@@ -315,24 +234,6 @@ export class AdminResolver {
 		return await this.quoteService.getQuoteByIdForAdmin(quoteId);
 	}
 
-	@UseGuards(AuthGuard, AdminGuard)
-	@Mutation(() => Quote)
-	public async flagQuote(
-		@Args('input') input: FlagQuoteInput,
-		@AuthUser('_id') adminId: ObjectId,
-	): Promise<Quote> {
-		console.log('Mutation: flagQuote');
-		return await this.quoteService.flagQuoteForAdmin(input.quoteId, input.reason, adminId);
-	}
-
-	@UseGuards(AuthGuard, AdminGuard)
-	@Mutation(() => SuccessResponse)
-	public async hardDeleteQuote(@Args('quoteId') quoteId: string): Promise<SuccessResponse> {
-		console.log('Mutation: hardDeleteQuote');
-		const result = await this.quoteService.hardDeleteQuoteForAdmin(quoteId);
-		return { success: result };
-	}
-
 	// ============================================================================
 	// ORDER MANAGEMENT
 	// ============================================================================
@@ -345,25 +246,20 @@ export class AdminResolver {
 	}
 
 	@UseGuards(AuthGuard, AdminGuard)
-	@Query(() => Order)
-	public async getOrderById(@Args('orderId') orderId: string): Promise<Order> {
-		console.log('Query: getOrderById');
-		return await this.orderService.getOrderByIdForAdmin(orderId);
-	}
-
-	@UseGuards(AuthGuard, AdminGuard)
 	@Mutation(() => Order)
 	public async changeOrderStatus(
 		@Args('input') input: ChangeOrderStatusInput,
 		@AuthUser('_id') adminId: ObjectId,
 	): Promise<Order> {
 		console.log('Mutation: changeOrderStatus');
-		return await this.orderService.changeOrderStatusForAdmin(
+		const result: any = await this.orderService.changeOrderStatusForAdmin(
 			input.orderId,
 			input.orderStatus,
 			input.adminNotes,
 			adminId,
 		);
+		await this.auditService.logAction(AuditAction.ORDER_STATUS_CHANGED, AuditTargetType.ORDER, result._id, String(result._id).slice(0, 80), `Status set to ${input.orderStatus}`, adminId);
+		return result;
 	}
 
 	@UseGuards(AuthGuard, AdminGuard)
@@ -373,7 +269,9 @@ export class AdminResolver {
 		@AuthUser('_id') adminId: ObjectId,
 	): Promise<Order> {
 		console.log('Mutation: addOrderAdminNotes');
-		return await this.orderService.addOrderAdminNotesForAdmin(input.orderId, input.adminNotes, adminId);
+		const result: any = await this.orderService.addOrderAdminNotesForAdmin(input.orderId, input.adminNotes, adminId);
+		await this.auditService.logAction(AuditAction.ORDER_NOTES_ADDED, AuditTargetType.ORDER, result._id, String(result._id).slice(0, 80), 'Note added', adminId);
+		return result;
 	}
 
 	// ============================================================================
@@ -408,44 +306,40 @@ export class AdminResolver {
 		return await this.articleService.getAllArticles(input);
 	}
 
-	/**
-	 * Admin query: Get article by ID (admin only)
-	 */
-	@UseGuards(AuthGuard, AdminGuard)
-	@Query(() => Article)
-	public async getArticleById(@Args('articleId') articleId: string): Promise<Article> {
-		console.log('Query: getArticleById (admin)');
-		return await this.articleService.getArticleById(articleId);
-	}
-
 	@UseGuards(AuthGuard, AdminGuard)
 	@Mutation(() => Article)
 	public async createArticle(
 		@Args('input') input: CreateArticleInput,
-		@AuthUser('_id') userId: ObjectId,
+		@AuthUser('_id') adminId: ObjectId,
 	): Promise<Article> {
 		console.log('Mutation: createArticle');
-		return await this.articleService.createArticle(input, userId);
+		const result: any = await this.articleService.createArticle(input, adminId);
+		await this.auditService.logAction(AuditAction.ARTICLE_CREATED, AuditTargetType.ARTICLE, result._id, String(result.title).slice(0, 80), 'Article created', adminId);
+		return result;
 	}
 
 	@UseGuards(AuthGuard, AdminGuard)
 	@Mutation(() => Article)
 	public async updateArticle(
 		@Args('input') input: UpdateArticleInput,
-		@AuthUser('_id') userId: ObjectId,
+		@AuthUser('_id') adminId: ObjectId,
 	): Promise<Article> {
 		console.log('Mutation: updateArticle');
-		return await this.articleService.updateArticle(input, userId);
+		const result: any = await this.articleService.updateArticle(input, adminId);
+		await this.auditService.logAction(AuditAction.ARTICLE_UPDATED, AuditTargetType.ARTICLE, result._id, String(result.title).slice(0, 80), 'Article updated', adminId);
+		return result;
 	}
 
 	@UseGuards(AuthGuard, AdminGuard)
 	@Mutation(() => SuccessResponse)
 	public async deleteArticle(
 		@Args('articleId') articleId: string,
-		@AuthUser('_id') userId: ObjectId,
+		@AuthUser('_id') adminId: ObjectId,
 	): Promise<SuccessResponse> {
 		console.log('Mutation: deleteArticle');
-		const result = await this.articleService.deleteArticle(articleId, userId);
+		const article: any = await this.articleService.getArticleById(articleId);
+		const result = await this.articleService.deleteArticle(articleId, adminId);
+		await this.auditService.logAction(AuditAction.ARTICLE_DELETED, AuditTargetType.ARTICLE, article._id, String(article.title).slice(0, 80), 'Article deleted', adminId);
 		return { success: result };
 	}
 
@@ -453,68 +347,24 @@ export class AdminResolver {
 	@Mutation(() => Article)
 	public async publishArticle(
 		@Args('articleId') articleId: string,
-		@AuthUser('_id') userId: ObjectId,
+		@AuthUser('_id') adminId: ObjectId,
 	): Promise<Article> {
 		console.log('Mutation: publishArticle');
-		return await this.articleService.publishArticle(articleId, userId);
+		const result: any = await this.articleService.publishArticle(articleId, adminId);
+		await this.auditService.logAction(AuditAction.ARTICLE_PUBLISHED, AuditTargetType.ARTICLE, result._id, String(result.title).slice(0, 80), 'Article published', adminId);
+		return result;
 	}
 
 	@UseGuards(AuthGuard, AdminGuard)
 	@Mutation(() => Article)
 	public async unpublishArticle(
 		@Args('articleId') articleId: string,
-		@AuthUser('_id') userId: ObjectId,
+		@AuthUser('_id') adminId: ObjectId,
 	): Promise<Article> {
 		console.log('Mutation: unpublishArticle');
-		return await this.articleService.unpublishArticle(articleId, userId);
-	}
-
-	// ============================================================================
-	// DISPUTE MANAGEMENT
-	// ============================================================================
-
-	@UseGuards(AuthGuard, AdminGuard)
-	@Query(() => GetAllDisputesResponse)
-	public async getAllDisputes(@Args('input') input: GetAllDisputesInput): Promise<GetAllDisputesResponse> {
-		console.log('Query: getAllDisputes');
-		return await this.disputeService.getAllDisputes(input);
-	}
-
-	@UseGuards(AuthGuard, AdminGuard)
-	@Query(() => Dispute)
-	public async getDisputeById(@Args('disputeId') disputeId: string): Promise<Dispute> {
-		console.log('Query: getDisputeById');
-		return await this.disputeService.getDisputeById(disputeId);
-	}
-
-	@UseGuards(AuthGuard, AdminGuard)
-	@Mutation(() => Dispute)
-	public async changeDisputeStatus(
-		@Args('input') input: ChangeDisputeStatusInput,
-		@AuthUser('_id') adminId: ObjectId,
-	): Promise<Dispute> {
-		console.log('Mutation: changeDisputeStatus');
-		return await this.disputeService.changeDisputeStatus(input, adminId);
-	}
-
-	@UseGuards(AuthGuard, AdminGuard)
-	@Mutation(() => Dispute)
-	public async addDisputeAdminNotes(
-		@Args('input') input: AddDisputeAdminNotesInput,
-		@AuthUser('_id') adminId: ObjectId,
-	): Promise<Dispute> {
-		console.log('Mutation: addDisputeAdminNotes');
-		return await this.disputeService.addDisputeAdminNotes(input, adminId);
-	}
-
-	@UseGuards(AuthGuard, AdminGuard)
-	@Mutation(() => Dispute)
-	public async resolveDispute(
-		@Args('input') input: ResolveDisputeInput,
-		@AuthUser('_id') adminId: ObjectId,
-	): Promise<Dispute> {
-		console.log('Mutation: resolveDispute');
-		return await this.disputeService.resolveDispute(input, adminId);
+		const result: any = await this.articleService.unpublishArticle(articleId, adminId);
+		await this.auditService.logAction(AuditAction.ARTICLE_UNPUBLISHED, AuditTargetType.ARTICLE, result._id, String(result.title).slice(0, 80), 'Article unpublished', adminId);
+		return result;
 	}
 
 	// ============================================================================
@@ -529,40 +379,6 @@ export class AdminResolver {
 	}
 
 	// ============================================================================
-	// ADMIN MANAGEMENT
-	// ============================================================================
-
-	@UseGuards(AuthGuard, AdminGuard)
-	@Query(() => GetAllAdminsResponse)
-	public async getAllAdmins(@Args('input') input: GetAllAdminsInput): Promise<GetAllAdminsResponse> {
-		console.log('Query: getAllAdmins');
-		return await this.adminService.getAllAdmins(input);
-	}
-
-	@Roles(UserRole.SUPER_ADMIN)
-	@UseGuards(AuthGuard, AdminGuard)
-	@Mutation(() => InviteAdminResponse)
-	public async inviteAdmin(
-		@Args('input') input: InviteAdminInput,
-		@AuthUser('_id') adminId: ObjectId,
-	): Promise<InviteAdminResponse> {
-		console.log('Mutation: inviteAdmin');
-		return await this.adminService.inviteAdmin(input, adminId);
-	}
-
-	@Roles(UserRole.SUPER_ADMIN)
-	@UseGuards(AuthGuard, AdminGuard)
-	@Mutation(() => SuccessResponse)
-	public async removeAdmin(
-		@Args('adminUserId') adminUserId: string,
-		@AuthUser('_id') adminId: ObjectId,
-	): Promise<SuccessResponse> {
-		console.log('Mutation: removeAdmin');
-		const result = await this.adminService.removeAdmin(adminUserId, adminId);
-		return { success: result };
-	}
-
-	// ============================================================================
 	// DASHBOARD STATISTICS
 	// ============================================================================
 
@@ -571,28 +387,6 @@ export class AdminResolver {
 	public async getDashboardStatistics(): Promise<DashboardStatistics> {
 		console.log('Query: getDashboardStatistics');
 		return await this.adminService.getDashboardStatistics();
-	}
-
-	// ============================================================================
-	// PLATFORM SETTINGS
-	// ============================================================================
-
-	@UseGuards(AuthGuard, AdminGuard)
-	@Query(() => PlatformSettings)
-	public async getPlatformSettings(): Promise<PlatformSettings> {
-		console.log('Query: getPlatformSettings');
-		return await this.platformSettingsService.getPlatformSettings();
-	}
-
-	@Roles(UserRole.SUPER_ADMIN)
-	@UseGuards(AuthGuard, AdminGuard)
-	@Mutation(() => PlatformSettings)
-	public async updatePlatformSettings(
-		@Args('input') input: UpdatePlatformSettingsInput,
-		@AuthUser('_id') adminId: ObjectId,
-	): Promise<PlatformSettings> {
-		console.log('Mutation: updatePlatformSettings');
-		return await this.platformSettingsService.updatePlatformSettings(input, adminId);
 	}
 
 	// ============================================================================
@@ -609,28 +403,16 @@ export class AdminResolver {
 	}
 
 	/**
-	 * Admin mutation: Update CS Center content (hero, cards, contact methods)
-	 */
-	@UseGuards(AuthGuard, AdminGuard)
-	@Mutation(() => CSCenterContent)
-	public async updateCSCenterContent(
-		@Args('input') input: UpdateCSCenterContentInput,
-		@AuthUser('_id') adminId: ObjectId,
-	): Promise<CSCenterContent> {
-		console.log('Mutation: updateCSCenterContent');
-		return await this.customerSupportService.updateCSCenterContent(input, adminId);
-	}
-
-	/**
 	 * Admin mutation: Create FAQ
 	 */
 	@UseGuards(AuthGuard, AdminGuard)
 	@Mutation(() => CSFAQ)
 	public async createCSFAQ(
-		@Args('input') input: CreateCSFAQInput,
-	): Promise<CSFAQ> {
+		@Args('input') input: CreateCSFAQInput, @AuthUser('_id') adminId: ObjectId): Promise<CSFAQ> {
 		console.log('Mutation: createCSFAQ');
-		return await this.customerSupportService.createCSFAQ(input);
+		const result: any = await this.customerSupportService.createCSFAQ(input);
+		await this.auditService.logAction(AuditAction.FAQ_CREATED, AuditTargetType.FAQ, result._id, String(result.question).slice(0, 80), 'FAQ created', adminId);
+		return result;
 	}
 
 	/**
@@ -639,10 +421,11 @@ export class AdminResolver {
 	@UseGuards(AuthGuard, AdminGuard)
 	@Mutation(() => CSFAQ)
 	public async updateCSFAQ(
-		@Args('input') input: UpdateCSFAQInput,
-	): Promise<CSFAQ> {
+		@Args('input') input: UpdateCSFAQInput, @AuthUser('_id') adminId: ObjectId): Promise<CSFAQ> {
 		console.log('Mutation: updateCSFAQ');
-		return await this.customerSupportService.updateCSFAQ(input);
+		const result: any = await this.customerSupportService.updateCSFAQ(input);
+		await this.auditService.logAction(AuditAction.FAQ_UPDATED, AuditTargetType.FAQ, result._id, String(result.question).slice(0, 80), 'FAQ updated', adminId);
+		return result;
 	}
 
 	/**
@@ -651,10 +434,11 @@ export class AdminResolver {
 	@UseGuards(AuthGuard, AdminGuard)
 	@Mutation(() => CSFAQ)
 	public async deleteCSFAQ(
-		@Args('faqId') faqId: string,
-	): Promise<CSFAQ> {
+		@Args('faqId') faqId: string, @AuthUser('_id') adminId: ObjectId): Promise<CSFAQ> {
 		console.log('Mutation: deleteCSFAQ');
-		return await this.customerSupportService.deleteCSFAQ(faqId);
+		const result: any = await this.customerSupportService.deleteCSFAQ(faqId);
+		await this.auditService.logAction(AuditAction.FAQ_DELETED, AuditTargetType.FAQ, result._id, String(result.question).slice(0, 80), 'FAQ deleted', adminId);
+		return result;
 	}
 
 	/**
@@ -680,5 +464,19 @@ export class AdminResolver {
 	): Promise<GetSupportRequestsResponse> {
 		console.log('Query: getSupportRequests');
 		return await this.customerSupportService.getSupportRequests(page, Math.min(Math.max(limit, 1), 100));
+	}
+
+	@UseGuards(AuthGuard, AdminGuard)
+	@Mutation(() => SupportRequest)
+	public async setSupportRequestDone(
+		@Args('requestId') requestId: string,
+		@Args('done') done: boolean,
+		@AuthUser('_id') adminId: ObjectId,
+	): Promise<SupportRequest> {
+		console.log('Mutation: setSupportRequestDone');
+		const result: any = await this.customerSupportService.setSupportRequestDone(requestId, done);
+		const action = done ? AuditAction.SUPPORT_DONE : AuditAction.SUPPORT_REOPENED;
+		await this.auditService.logAction(action, AuditTargetType.SUPPORT, result._id, result.name, done ? 'Marked as done' : 'Reopened', adminId);
+		return result;
 	}
 }

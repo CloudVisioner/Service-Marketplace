@@ -1,14 +1,9 @@
 import { Field, Int, ObjectType } from '@nestjs/graphql';
 import mongoose from 'mongoose';
-import { UserRole, UserStatus } from '../../enums/user.enum';
 import { OrganizationStatus } from '../../enums/organization.enum';
-import { ServiceRequestStatus } from '../../enums/service-request.enum';
-import { QuoteStatus } from '../../enums/quote.enum';
-import { OrderStatus } from '../../enums/order.enum';
-import { ArticleStatus, DisputeType, DisputeStatus, AuditAction, AuditTargetType } from '../../enums/admin.enum';
+import { ArticleStatus, AuditAction, AuditTargetType } from '../../enums/admin.enum';
 import { TotalCounter } from '../common/common';
 import { User } from '../user/user';
-import { Organization } from '../organization/organization';
 import { ServiceRequest } from '../service-request/service-request';
 import { Quote } from '../quote/quote';
 import { Order } from '../order/order';
@@ -75,10 +70,10 @@ export class AdminOrganization {
 	quoteCount?: number; // For provider orgs
 
 	@Field(() => Int, { nullable: true })
-	orderCount?: number; // For provider orgs
+	orderCount?: number; // Bought or sold
 
 	@Field(() => Boolean, { nullable: true })
-	isFlagged?: boolean;
+	isDemo?: boolean;
 }
 
 @ObjectType()
@@ -188,82 +183,6 @@ export class GetAllArticlesResponse {
 }
 
 // ============================================================================
-// DISPUTE MANAGEMENT OUTPUTS
-// ============================================================================
-
-@ObjectType()
-export class Dispute {
-	@Field(() => String)
-	_id: mongoose.ObjectId;
-
-	@Field(() => DisputeType)
-	disputeType: DisputeType;
-
-	@Field(() => DisputeStatus)
-	disputeStatus: DisputeStatus;
-
-	@Field(() => String, { nullable: true })
-	orderId?: mongoose.ObjectId;
-
-	@Field(() => String, { nullable: true })
-	userId?: mongoose.ObjectId;
-
-	@Field(() => String, { nullable: true })
-	requestId?: mongoose.ObjectId;
-
-	@Field(() => String, { nullable: true })
-	quoteId?: mongoose.ObjectId;
-
-	@Field(() => String)
-	title: string;
-
-	@Field(() => String, { nullable: true })
-	description?: string;
-
-	@Field(() => String, { nullable: true })
-	reason?: string;
-
-	@Field(() => Int, { nullable: true })
-	amount?: number;
-
-	@Field(() => String, { nullable: true })
-	buyerOrg?: string;
-
-	@Field(() => String, { nullable: true })
-	providerOrg?: string;
-
-	@Field(() => String, { nullable: true })
-	userName?: string;
-
-	@Field(() => String, { nullable: true })
-	userEmail?: string;
-
-	@Field(() => String, { nullable: true })
-	adminNotes?: string;
-
-	@Field(() => Date)
-	createdAt: Date;
-
-	@Field(() => Date)
-	updatedAt: Date;
-
-	@Field(() => Date, { nullable: true })
-	resolvedAt?: Date;
-
-	@Field(() => String, { nullable: true })
-	resolvedBy?: mongoose.ObjectId;
-}
-
-@ObjectType()
-export class GetAllDisputesResponse {
-	@Field(() => [Dispute])
-	list: Dispute[];
-
-	@Field(() => [TotalCounter], { nullable: true })
-	metaCounter: TotalCounter[];
-}
-
-// ============================================================================
 // AUDIT LOG OUTPUTS
 // ============================================================================
 
@@ -309,10 +228,6 @@ export class GetAuditLogsResponse {
 	metaCounter: TotalCounter[];
 }
 
-// ============================================================================
-// ADMIN MANAGEMENT OUTPUTS
-// ============================================================================
-
 @ObjectType()
 export class AdminUser {
 	@Field(() => String)
@@ -325,25 +240,13 @@ export class AdminUser {
 	userEmail: string;
 
 	@Field(() => String)
-	role: string; // 'ADMIN' | 'SUPER_ADMIN' | 'CONTENT_ADMIN'
+	role: string;
 
 	@Field(() => String)
-	status: string; // 'ACTIVE' | 'SUSPENDED'
+	status: string;
 
 	@Field(() => Date)
 	createdAt: Date;
-
-	@Field(() => Date, { nullable: true })
-	lastLogin?: Date;
-}
-
-@ObjectType()
-export class GetAllAdminsResponse {
-	@Field(() => [AdminUser])
-	list: AdminUser[];
-
-	@Field(() => [TotalCounter], { nullable: true })
-	metaCounter: TotalCounter[];
 }
 
 @ObjectType()
@@ -353,49 +256,6 @@ export class AdminLoginResponse {
 
 	@Field(() => AdminUser)
 	user: AdminUser;
-}
-
-@ObjectType()
-export class InviteAdminResponse {
-	@Field(() => Boolean)
-	success: boolean;
-
-	@Field(() => Boolean)
-	invitationSent: boolean;
-
-	@Field(() => String, { nullable: true })
-	adminUserId?: string;
-}
-
-// ============================================================================
-// PLATFORM SETTINGS OUTPUTS
-// ============================================================================
-
-@ObjectType()
-export class PlatformSettings {
-	@Field(() => String)
-	_id: mongoose.ObjectId;
-
-	@Field(() => String)
-	siteName: string;
-
-	@Field(() => String, { nullable: true })
-	supportEmail?: string;
-
-	@Field(() => String, { nullable: true })
-	quoteRulesText?: string;
-
-	@Field(() => String, { nullable: true })
-	termsLink?: string;
-
-	@Field(() => String, { nullable: true })
-	privacyLink?: string;
-
-	@Field(() => Date)
-	updatedAt: Date;
-
-	@Field(() => String)
-	updatedBy: mongoose.ObjectId;
 }
 
 // ============================================================================
@@ -492,47 +352,80 @@ export class CSCenterContent {
 	updatedBy?: mongoose.ObjectId;
 }
 
-// ============================================================================
-// DASHBOARD STATISTICS OUTPUTS
-// ============================================================================
-
-@ObjectType()
-export class StatisticTrend {
-	@Field(() => Int)
-	current: number;
-
-	@Field(() => Int)
-	previous: number;
-
-	@Field(() => Int)
-	change: number; // Percentage
-}
-
 @ObjectType()
 export class DashboardStatistics {
-	@Field(() => StatisticTrend)
-	totalBuyers: StatisticTrend;
+	@Field(() => Int)
+	buyers: number;
 
-	@Field(() => StatisticTrend)
-	totalProviders: StatisticTrend;
+	@Field(() => Int)
+	providers: number;
 
-	@Field(() => StatisticTrend)
-	activeRequests: StatisticTrend;
+	@Field(() => Int)
+	newUsersWeek: number;
 
-	@Field(() => StatisticTrend)
-	openQuotes: StatisticTrend;
+	@Field(() => Int)
+	requestsTotal: number;
 
-	@Field(() => StatisticTrend)
-	activeOrders: StatisticTrend;
+	@Field(() => Int)
+	requestsWeek: number;
+
+	@Field(() => Int)
+	ordersTotal: number;
+
+	@Field(() => Int)
+	ordersWeek: number;
+
+	@Field(() => Int)
+	openMessages: number;
+
+	@Field(() => Int)
+	activeDemos: number;
 
 	@Field(() => [ServiceRequest], { nullable: true })
 	recentServiceRequests?: ServiceRequest[];
 
 	@Field(() => [Order], { nullable: true })
 	recentOrders?: Order[];
+}
 
-	@Field(() => [Article], { nullable: true })
-	recentArticles?: Article[];
+// ============================================================================
+// REVIEWS
+// ============================================================================
+
+@ObjectType()
+export class AdminReview {
+	@Field(() => String)
+	_id: mongoose.ObjectId;
+
+	@Field(() => Int)
+	rating: number;
+
+	@Field(() => String, { nullable: true })
+	comment?: string;
+
+	@Field(() => String, { nullable: true })
+	organizationName?: string;
+
+	@Field(() => String, { nullable: true })
+	authorNick?: string;
+
+	@Field(() => Boolean, { nullable: true })
+	isHidden?: boolean;
+
+	@Field(() => Boolean, { nullable: true })
+	isDemo?: boolean;
+
+	@Field(() => Date)
+	createdAt: Date;
+}
+
+@ObjectType()
+export class GetAllReviewsResponse {
+	@Field(() => [AdminReview])
+	list: AdminReview[];
+
+	@Field(() => [TotalCounter], { nullable: true })
+	metaCounter: TotalCounter[];
 }
 
 // ============================================================================

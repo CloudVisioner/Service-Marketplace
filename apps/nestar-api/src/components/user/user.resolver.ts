@@ -1,9 +1,10 @@
+import { ADMIN_ROLES } from '../../libs/account-status';
 import { Mutation, Resolver, Query, Args, Context } from '@nestjs/graphql';
-import { limitedLogin, limitedSignup } from '../../libs/security';
+import { clientIp, limitedLogin, limitedSignup } from '../../libs/security';
 import { UserService } from './user.service';
 import { BadRequestException, InternalServerErrorException, UseGuards } from '@nestjs/common';
-import { LoginInput, UserInput, UsersInquiry, SignupInput, ChangePasswordInput, UpdateProviderProfileInput } from '../../libs/dto/user/user.input';
-import { User, Users, SignupResponse } from '../../libs/dto/user/user';
+import { LoginInput, SignupInput, ChangePasswordInput, UpdateProviderProfileInput } from '../../libs/dto/user/user.input';
+import { User, SignupResponse } from '../../libs/dto/user/user';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { AuthUser } from '../auth/decorators/authUser.decorator';
 import type { ObjectId } from 'mongoose';
@@ -37,6 +38,31 @@ export class UserResolver {
 	public async login(@Args('input') input: LoginInput, @Context() ctx: any): Promise<User> {
 		console.log('Mutation: login');
 		return await limitedLogin('user', input.userNick, ctx, () => this.userService.login(input));
+	}
+
+	@Query(() => Boolean)
+	public async demoLoginAvailable(): Promise<boolean> {
+		return await this.userService.demoLoginAvailable();
+	}
+
+	@Mutation(() => User)
+	public async demoLogin(@Args('role') role: string, @Context() ctx: any): Promise<User> {
+		console.log('Mutation: demoLogin');
+		return await this.userService.demoLogin(role, clientIp(ctx));
+	}
+
+	@UseGuards(AuthGuard)
+	@Mutation(() => User)
+	public async demoSwitchRole(@AuthUser() user: any): Promise<User> {
+		console.log('Mutation: demoSwitchRole');
+		return await this.userService.demoSwitchRole(user?.demoSandboxId, user?.userRole);
+	}
+
+	@UseGuards(AuthGuard)
+	@Mutation(() => Boolean)
+	public async endDemoSandbox(@AuthUser() user: any): Promise<boolean> {
+		console.log('Mutation: endDemoSandbox');
+		return await this.userService.endDemo(user?.demoSandboxId);
 	}
 
 	@UseGuards(AuthGuard)
@@ -92,25 +118,6 @@ export class UserResolver {
 		return await this.userService.getUser(authUserId, targetId);
 	}
 
-	// Removed: likeTargetUser mutation - Users cannot be liked, only SERVICE_PROVIDER organizations can be liked
-
-	//** ADMIN **//
-	@Roles(UserRole.ADMIN)
-	@UseGuards(RolesGuard)
-	@Query(() => Users)
-	public async getAllUsersByAdmin(@Args('input') input: UsersInquiry): Promise<Users> {
-		return await this.userService.getAllUsersByAdmin(input);
-	}
-
-	//** Authorization: ADMIN **/
-	@Roles(UserRole.ADMIN)
-	@UseGuards(RolesGuard)
-	@Mutation(() => User)
-	public async updateUserByAdmin(@Args('input') input: UserUpdate): Promise<User> {
-		console.log('Mutation: updateUserByAdmin');
-		return await this.userService.updateUserByAdmin(input);
-	}
-
 	@UseGuards(AuthGuard)
 	@Mutation((returns) => String)
 	public async imageUploader(
@@ -162,7 +169,7 @@ export class UserResolver {
 	/** Only known targets are allowed, and only admins may upload to "articles". */
 	private assertUploadAllowed(target: string, authUser: User): void {
 		if (!UPLOAD_TARGETS.includes(target)) throw new BadRequestException(Message.INVALID_UPLOAD_TARGET);
-		if (target === 'articles' && authUser?.userRole !== UserRole.ADMIN) {
+		if (target === 'articles' && !ADMIN_ROLES.includes(authUser?.userRole)) {
 			throw new BadRequestException(Message.ONLY_SPECIFIC_ROLES_ALLOWED);
 		}
 	}

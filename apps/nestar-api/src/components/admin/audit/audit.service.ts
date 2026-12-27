@@ -1,10 +1,9 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, ObjectId } from 'mongoose';
 import { AuditLog, GetAuditLogsResponse } from '../../../libs/dto/admin/admin.output';
-import { GetAuditLogsInput, CreateAuditLogInput } from '../../../libs/dto/admin/admin.input';
+import { GetAuditLogsInput } from '../../../libs/dto/admin/admin.input';
 import { AuditAction, AuditTargetType } from '../../../libs/enums/admin.enum';
-import { Message } from '../../../libs/enums/common.enum';
 import { T } from '../../../libs/types/common';
 import { shapeIntoMongoObjectId } from '../../../libs/config';
 
@@ -76,37 +75,6 @@ export class AuditService {
 		}
 
 		return result[0];
-	}
-
-	/**
-	 * Create audit log entry
-	 */
-	public async createAuditLog(input: CreateAuditLogInput, adminId: ObjectId): Promise<AuditLog> {
-		try {
-			const auditData: any = {
-				adminUserId: adminId,
-				action: input.action,
-				targetType: input.targetType,
-				targetId: shapeIntoMongoObjectId(input.targetId),
-				targetName: input.targetName,
-				details: input.details,
-				timestamp: new Date(),
-			};
-
-			if (input.metadata) {
-				try {
-					auditData.metadata = JSON.parse(input.metadata);
-				} catch {
-					auditData.metadata = { raw: input.metadata };
-				}
-			}
-
-			const result = await this.auditLogModel.create(auditData);
-			return result;
-		} catch (err) {
-			console.error('Error creating audit log:', err.message);
-			throw new InternalServerErrorException(Message.CREATE_FAILED);
-		}
 	}
 
 	/**

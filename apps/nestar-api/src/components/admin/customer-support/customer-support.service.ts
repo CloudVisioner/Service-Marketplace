@@ -1,13 +1,9 @@
-import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { shapeIntoMongoObjectId } from '../../../libs/config';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { HydratedDocument, Model, ObjectId } from 'mongoose';
 import { CSCenterContent, CSFAQ, SupportRequest, GetSupportRequestsResponse } from '../../../libs/dto/admin/admin.output';
-import {
-	CreateCSFAQInput,
-	CreateSupportRequestInput,
-	UpdateCSCenterContentInput,
-	UpdateCSFAQInput,
-} from '../../../libs/dto/admin/admin.input';
+import { CreateCSFAQInput, CreateSupportRequestInput, UpdateCSFAQInput } from '../../../libs/dto/admin/admin.input';
 import { Message } from '../../../libs/enums/common.enum';
 
 type CSCenterContentDocument = HydratedDocument<CSCenterContent>;
@@ -58,63 +54,6 @@ export class CustomerSupportService {
 
 		const content = (await this.csCenterModel.create(defaultContent)) as CSCenterContentDocument;
 		return content;
-	}
-
-	/**
-	 * Update CS Center content (hero, cards, contact methods)
-	 */
-	public async updateCSCenterContent(
-		input: UpdateCSCenterContentInput,
-		adminId: ObjectId,
-	): Promise<CSCenterContentDocument> {
-		let content = (await this.csCenterModel.findOne().exec()) as CSCenterContentDocument | null;
-
-		if (!content) {
-			content = await this.initializeCSCenterContent(adminId);
-		}
-
-		const updateData: any = {
-			updatedBy: adminId,
-		};
-
-		if (input.heroTitle !== undefined) {
-			updateData.heroTitle = input.heroTitle;
-		}
-
-		if (input.heroDescription !== undefined) {
-			updateData.heroDescription = input.heroDescription;
-		}
-
-		if (input.heroImage !== undefined) {
-			updateData.heroImage = input.heroImage;
-		}
-
-		if (input.quickAccessCards !== undefined) {
-			updateData.quickAccessCards = input.quickAccessCards;
-		}
-
-		if (input.contactMethods !== undefined) {
-			updateData.contactMethods = input.contactMethods;
-		}
-
-		const result = (await this.csCenterModel
-			.findByIdAndUpdate(content._id, updateData, { new: true })
-			.exec()) as CSCenterContentDocument | null;
-
-		if (!result) {
-			throw new InternalServerErrorException(Message.UPDATE_FAILED);
-		}
-
-		// Attach FAQs for convenience
-		const faqs = (await this.csFaqModel
-			.find()
-			.sort({ order: 1, createdAt: 1 })
-			.exec()) as CSFAQDocument[];
-
-		const resultObject = result.toObject() as any;
-		resultObject.faqs = faqs;
-
-		return resultObject as CSCenterContentDocument;
 	}
 
 	/**
@@ -200,5 +139,14 @@ export class CustomerSupportService {
 			this.supportModel.countDocuments().exec(),
 		]);
 		return { list: list as unknown as SupportRequest[], metaCounter: [{ total }] };
+	}
+
+	public async setSupportRequestDone(id: string, done: boolean): Promise<SupportRequest> {
+		const result = await this.supportModel
+			.findByIdAndUpdate(shapeIntoMongoObjectId(id), { status: done ? 'DONE' : 'NEW' } as any, { new: true })
+			.lean()
+			.exec();
+		if (!result) throw new NotFoundException(Message.NO_DATA_FOUND);
+		return result as unknown as SupportRequest;
 	}
 }

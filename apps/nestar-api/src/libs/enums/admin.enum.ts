@@ -14,33 +14,6 @@ registerEnumType(ArticleStatus, {
 });
 
 /**
- * Dispute Type Enum
- * Types of disputes that can be created
- */
-export enum DisputeType {
-	ORDER = 'ORDER',
-	FLAGGED_USER = 'FLAGGED_USER',
-	FLAGGED_REQUEST = 'FLAGGED_REQUEST',
-	FLAGGED_QUOTE = 'FLAGGED_QUOTE',
-}
-registerEnumType(DisputeType, {
-	name: 'DisputeType',
-});
-
-/**
- * Dispute Status Enum
- * Current state of a dispute
- */
-export enum DisputeStatus {
-	OPEN = 'OPEN',
-	IN_REVIEW = 'IN_REVIEW',
-	RESOLVED = 'RESOLVED',
-}
-registerEnumType(DisputeStatus, {
-	name: 'DisputeStatus',
-});
-
-/**
  * Audit Action Enum
  * Types of actions that can be logged in audit trail
  */
@@ -60,6 +33,18 @@ export enum AuditAction {
 	QUOTE_FLAGGED = 'QUOTE_FLAGGED',
 	REQUEST_FLAGGED = 'REQUEST_FLAGGED',
 	REQUEST_CLOSED = 'REQUEST_CLOSED',
+	USER_MADE_ADMIN = 'USER_MADE_ADMIN',
+	USER_ADMIN_REMOVED = 'USER_ADMIN_REMOVED',
+	ORG_ACTIVATED = 'ORG_ACTIVATED',
+	CONTENT_HIDDEN = 'CONTENT_HIDDEN',
+	CONTENT_UNHIDDEN = 'CONTENT_UNHIDDEN',
+	ARTICLE_CREATED = 'ARTICLE_CREATED',
+	ARTICLE_UNPUBLISHED = 'ARTICLE_UNPUBLISHED',
+	FAQ_CREATED = 'FAQ_CREATED',
+	FAQ_UPDATED = 'FAQ_UPDATED',
+	FAQ_DELETED = 'FAQ_DELETED',
+	SUPPORT_DONE = 'SUPPORT_DONE',
+	SUPPORT_REOPENED = 'SUPPORT_REOPENED',
 }
 registerEnumType(AuditAction, {
 	name: 'AuditAction',
@@ -77,6 +62,9 @@ export enum AuditTargetType {
 	DISPUTE = 'Dispute',
 	QUOTE = 'Quote',
 	SERVICE_REQUEST = 'Service Request',
+	REVIEW = 'Review',
+	SUPPORT = 'Support',
+	FAQ = 'FAQ',
 }
 registerEnumType(AuditTargetType, {
 	name: 'AuditTargetType',
