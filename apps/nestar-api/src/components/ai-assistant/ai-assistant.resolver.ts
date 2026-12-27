@@ -18,9 +18,9 @@ export class AiAssistantResolver {
 	@Mutation(() => AiFillJobFormResult)
 	public async aiFillJobForm(
 		@Args('input') input: AiFillJobFormInput,
-		@AuthUser('_id') userId: any,
+		@AuthUser() user: any,
 	): Promise<AiFillJobFormResult> {
 		console.log('Mutation: aiFillJobForm');
-		return await this.aiService.fillJobForm(String(userId), input.text);
+		return await this.aiService.fillJobForm(String(user._id), input.text, !!user.isDemo);
 	}
 }

@@ -1,7 +1,10 @@
 import { HttpException, HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
+import { blockedOrgIds } from '../../libs/account-status';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { AttemptLimiter } from '../../libs/security';
+import { currentSandbox } from '../../demo/sandbox-context';
+import { MSG_DEMO_AI_USED, takeAiFill } from '../../demo/sandbox';
 import { AiFillJobFormResult, AiProviderMatch } from '../../libs/dto/ai-assistant/ai-assistant';
 import { LLM_PROVIDER, LlmError, LlmProvider, LlmResponse } from './llm-provider';
 import {
@@ -9,6 +12,8 @@ import {
 	ExtractionResult,
 	InputError,
 	MATCH_SYSTEM,
+	SERVER_TEXT,
+	isKorean,
 	ProviderSummary,
 	buildExtractUser,
 	buildMatchUser,
@@ -21,6 +26,8 @@ import {
 } from './ai-output';
 
 export const AI_REQUESTS_PER_HOUR = 10;
+export const AI_DEMO_REQUESTS_PER_HOUR = 20; // for all demo visitors together
+export const MSG_DEMO_LIMIT = 'Demo limit reached, try again later';
 export const AI_TIMEOUT_MS = 15000;
 export const MSG_AI_BUSY = 'AI is busy, please fill the form yourself.';
 export const MSG_AI_OVER_LIMIT = 'The AI is over its free limit right now. Please fill the form yourself or try again in a few minutes.';
@@ -40,7 +47,7 @@ export class AiAssistantService {
 	) {}
 
 	/** Buyer text in, form fields + questions + up to 3 providers out. Never posts anything. */
-	async fillJobForm(userId: string, rawText: string, now: Date = new Date()): Promise<AiFillJobFormResult> {
+	async fillJobForm(userId: string, rawText: string, isDemo = false, now: Date = new Date()): Promise<AiFillJobFormResult> {
 		let text: string;
 		try {
 			text = cleanInput(rawText);
@@ -49,10 +56,15 @@ export class AiAssistantService {
 			throw new HttpException(err instanceof InputError ? err.message : 'Invalid text.', HttpStatus.BAD_REQUEST);
 		}
 
-		const key = `ai:${userId}`;
-		if (aiUserLimiter.count(key) >= AI_REQUESTS_PER_HOUR) {
+		const key = isDemo ? 'ai:demo' : `ai:${userId}`;
+		if (aiUserLimiter.count(key) >= (isDemo ? AI_DEMO_REQUESTS_PER_HOUR : AI_REQUESTS_PER_HOUR)) {
 			await this.log(userId, 'extract', { status: 'rate_limited' });
-			throw new HttpException(MSG_USER_LIMIT, HttpStatus.TOO_MANY_REQUESTS);
+			throw new HttpException(isDemo ? MSG_DEMO_LIMIT : MSG_USER_LIMIT, HttpStatus.TOO_MANY_REQUESTS);
+		}
+		const sandboxId = currentSandbox();
+		if (sandboxId && !(await takeAiFill(this.logModel.db, sandboxId))) {
+			await this.log(userId, 'extract', { status: 'rate_limited' });
+			throw new HttpException(MSG_DEMO_AI_USED, HttpStatus.TOO_MANY_REQUESTS);
 		}
 		aiUserLimiter.fail([key]); // counted before the call, so parallel clicks cannot slip through
 
@@ -83,7 +95,7 @@ export class AiAssistantService {
 			await this.log(userId, 'extract', { status: 'error', errorCode: 'bad_json' }, res, true);
 			throw new HttpException(MSG_AI_BUSY, HttpStatus.SERVICE_UNAVAILABLE);
 		}
-		return validateExtraction(json, today);
+		return validateExtraction(json, today, isKorean(text));
 	}
 
 	/** Calls the model, logs the call (without any text), and turns errors into the two user messages. */
@@ -132,12 +144,12 @@ export class AiAssistantService {
 	async matchProviders(userId: string, ex: ExtractionResult): Promise<{ providers: AiProviderMatch[]; message?: string; explained: boolean }> {
 		const { category, subCategory, skills, budgetUsd } = ex.fields;
 		if (!category && !subCategory && !(skills && skills.length)) {
-			return { providers: [], message: 'Tell us which service you need to see matching providers.', explained: false };
+			return { providers: [], message: SERVER_TEXT[ex.korean ? 'ko' : 'en'].needService, explained: false };
 		}
 
 		const candidates = await this.findCandidates(ex);
 		if (candidates.length === 0) {
-			return { providers: [], message: 'No provider matches this request yet. Try another service, budget or place.', explained: false };
+			return { providers: [], message: SERVER_TEXT[ex.korean ? 'ko' : 'en'].noProvider, explained: false };
 		}
 
 		const ids = candidates.map((c) => String(c._id));
@@ -146,7 +158,7 @@ export class AiAssistantService {
 		try {
 			const res = await this.call(userId, 'match', {
 				system: MATCH_SYSTEM,
-				user: buildMatchUser({ category, subCategory, skills, budgetUsd, location: ex.location, title: ex.fields.title }, summaries),
+				user: buildMatchUser({ category, subCategory, skills, budgetUsd, location: ex.location, title: ex.fields.title, language: ex.korean ? 'Korean' : 'English' }, summaries),
 				maxOutputTokens: 800,
 			});
 			picks = validatePicks(parseModelJson(res.text), ids);
@@ -178,7 +190,7 @@ export class AiAssistantService {
 		if (subCategory) match.push({ subCategory });
 		if (skills && skills.length) match.push({ orgSkills: { $in: skills.map((s) => new RegExp(`^${escapeRegex(s)}$`, 'i')) } });
 
-		const and: any[] = [{ orgType: 'SERVICE_PROVIDER' }, { orgStatus: { $in: ['ACTIVE', 'APPROVED'] } }, { $or: match }];
+		const and: any[] = [{ _id: { $nin: await blockedOrgIds(this.orgModel.db) } }, { orgType: 'SERVICE_PROVIDER' }, { orgStatus: { $in: ['ACTIVE', 'APPROVED'] } }, { $or: match }];
 		if (budgetUsd !== undefined) and.push({ $or: [{ minProjectSize: { $lte: budgetUsd } }, { minProjectSize: { $exists: false } }, { minProjectSize: null }] });
 		if (ex.location) {
 			const rx = new RegExp(`^${escapeRegex(ex.location.split(',')[0].trim())}$`, 'i');

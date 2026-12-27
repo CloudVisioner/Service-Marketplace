@@ -1,4 +1,5 @@
 import { Schema } from 'mongoose';
+import { sandboxPlugin } from '../demo/sandbox.plugin';
 
 /**
  * One row per AI call. Never stores the buyer's text or the model's answer: only who, when, how long, how it ended.
@@ -19,5 +20,7 @@ const AiCallLogSchema = new Schema(
 	},
 	{ timestamps: true, collection: 'aiCallLogs' },
 );
+
+AiCallLogSchema.plugin(sandboxPlugin);
 
 export default AiCallLogSchema;
