@@ -14,7 +14,7 @@ NestJS + GraphQL + MongoDB API for **SMEConnect**, a marketplace where companies
 - **Admins** manage users, organizations, jobs, quotes, orders, articles and support content.
 - **Orders** follow a fixed flow: `NEW > IN_PROGRESS > DELIVERED > COMPLETED` (or `NEW > CANCELLED`). No payments: payment is arranged outside the app.
 - **Quotes expire** automatically (a second small app, the batch, runs hourly).
-- **Chat**: a public websocket room (open to everyone, with message limits), and a Chatbase AI widget.
+- **Chat**: private messages between the buyer and the provider of a quote (no public room), and a Chatbase AI widget.
 - **AI request assistant**: the buyer writes a few sentences and the form is filled for them (see below).
 
 ## Tech stack
