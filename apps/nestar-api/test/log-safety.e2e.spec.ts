@@ -11,7 +11,7 @@ import * as mongoose from 'mongoose';
 import { AppModule } from '../src/app.module';
 import { createValidationPipe } from '../src/validation-pipe';
 import { getMongoConfig } from '../src/database/mongo-config';
-import { LoggingInterceptor } from '../src/libs/interceptor/Loggin.interceptor';
+import { LoggingInterceptor } from '../src/libs/interceptor/Logging.interceptor';
 
 const PASSWORD = 'Zq7secretpw';
 let app: INestApplication;
