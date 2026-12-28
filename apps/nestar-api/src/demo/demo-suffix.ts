@@ -4,7 +4,8 @@
  */
 export const demoSuffix = (sandboxId: string): string => ` · ${sandboxId.slice(-6)}`;
 
-export const hideDemoSuffix = (text: string, sandboxId: string): string => text.split(demoSuffix(sandboxId)).join('');
+/** Also the end of a demo account's name and email ("demo-buyer-<sandbox>"). */
+export const hideDemoSuffix = (text: string, sandboxId: string): string => text.split(demoSuffix(sandboxId)).join('').split(`-${sandboxId}`).join('');
 
 /** A copy of an answer with the code removed from every text in it. */
 export function hideDemoSuffixes(data: any, sandboxId: string): any {

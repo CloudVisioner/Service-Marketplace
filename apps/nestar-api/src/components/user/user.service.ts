@@ -15,6 +15,8 @@ import { createSandbox, endSandbox } from '../../demo/sandbox';
 import { runAsSystem } from '../../demo/sandbox-context';
 import { siteUrl } from '../../demo/demo-data';
 import { shapeIntoMongoObjectId } from '../../libs/config';
+import { currentSandbox } from '../../demo/sandbox-context';
+import { hideDemoSuffix } from '../../demo/demo-suffix';
 
 @Injectable()
 export class UserService {
@@ -357,6 +359,13 @@ export class UserService {
 		}
 		if (user.userRole !== UserRole.PROVIDER) {
 			throw new BadRequestException('Only PROVIDER users can update provider profiles.');
+		}
+
+		// A demo visitor sees the name and email without the sandbox code: sent back unchanged, they stay as stored.
+		const sandboxId = currentSandbox();
+		if (sandboxId) {
+			if (input.providerDisplayName === hideDemoSuffix(user.userNick, sandboxId)) input.providerDisplayName = user.userNick;
+			if (input.providerEmail === hideDemoSuffix(user.userEmail, sandboxId)) input.providerEmail = user.userEmail;
 		}
 
 		// Build update object with only provided fields

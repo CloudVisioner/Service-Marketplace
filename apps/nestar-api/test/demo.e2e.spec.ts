@@ -511,6 +511,14 @@ describe('the demo company code stays hidden', () => {
 		expect(own.organizationName).toBe('Haneul Digital Studio');
 		await ok(SAVE_PROVIDER, { i: { organizationId: own._id, organizationName: 'Haneul Digital Studio' } }, provider.token);
 		expect(await stored(provider)).toBe(`Haneul Digital Studio · ${provider.sandboxId.slice(-6)}`);
+
+		// the account's name and email end with the sandbox id: hidden, and kept when the profile form sends them back
+		const account = () => conn.collection('users').findOne({ _id: oid(provider.id) });
+		const me = await ok('{getMyProfile{userNick userEmail}}', {}, provider.token);
+		expect(me).toEqual({ userNick: 'demo-provider', userEmail: 'demo-provider@demo.test' });
+		await ok('mutation($i:UpdateProviderProfileInput!){updateProviderProfile(input:$i){userNick}}', { i: { providerDisplayName: me.userNick, providerEmail: me.userEmail } }, provider.token);
+		expect((await account())!.userNick).toBe(`demo-provider-${provider.sandboxId}`);
+		expect((await account())!.userEmail).toBe(`demo-provider-${provider.sandboxId}@demo.test`);
 	});
 });
 
