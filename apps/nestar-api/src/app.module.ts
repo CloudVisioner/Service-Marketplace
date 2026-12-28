@@ -36,8 +36,10 @@ import { AuthModule } from './components/auth/auth.module';
 					message:
 						error?.extensions?.exception?.response?.message || error?.extensions?.response?.message || error?.message,
 				};
-				console.log('GRAPHQL GLOBAL ERR:', graphQLFormattedError);
-				return { ...graphQLFormattedError, extensions: errorCode(graphQLFormattedError.message) };
+				const extensions = errorCode(graphQLFormattedError.message);
+				// Never log the message: GraphQL puts the values that were sent into it, passwords included.
+				console.log('GRAPHQL GLOBAL ERR:', { code: graphQLFormattedError.code, errorCode: extensions.errorCode, path: error?.path });
+				return { ...graphQLFormattedError, extensions };
 			},
 		}),
 		ComponentsModule,

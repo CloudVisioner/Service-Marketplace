@@ -1,38 +1,27 @@
 import { Injectable, NestInterceptor, ExecutionContext, CallHandler, Logger } from '@nestjs/common';
 import { GqlContextType, GqlExecutionContext } from '@nestjs/graphql';
-import { stringify } from 'querystring';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 
+/**
+ * Logs which GraphQL operation ran and how long it took.
+ * Never log the request body or the answer: they carry passwords and login tokens.
+ */
 @Injectable()
 export class LoggingInterceptor implements NestInterceptor {
 	private readonly logger: Logger = new Logger();
 
-	public intercept(context: ExecutionContext, next: CallHandler): Observable<any> { // functional programming
+	public intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
+		if (context.getType<GqlContextType>() !== 'graphql') return next.handle();
+
 		const recordTime = Date.now();
-		const requestType = context.getType<GqlContextType>();
+		// Names from our own schema, never text the caller typed.
+		const info = GqlExecutionContext.create(context).getInfo();
+		const operation = `${info.parentType.name}.${info.fieldName}`;
 
-		if (requestType === 'http') {
-			// Develop if needed !
-		} else if (requestType === 'graphql') {
-			/** (1) Print Request */
-			const gqlContext = GqlExecutionContext.create(context); // to understand graphQL
-			this.logger.log(`${this.stringify(gqlContext.getContext().req.body)}`, 'REQUEST'); // extract graphQL query from http req
-
-			/** (2) Errors handling via GraphQL */
-			/** (3) No Errors, giving Response below */
-			return next.handle().pipe(
-				tap((context) => { // logging, no modification
-					const responseTime = Date.now() - recordTime; // record time taken for operation
-					this.logger.log(`${this.stringify(context)} - ${responseTime}ms \n\n`, 'RESPONSE');
-				}),
-			);
-		}
-		// Default fallback to ensure Observable is always returned
-		return next.handle();
-	}
-
-	private stringify(context: ExecutionContext): string {
-		return JSON.stringify(context).slice(0, 75);
+		this.logger.log(operation, 'REQUEST');
+		return next.handle().pipe(
+			tap(() => this.logger.log(`${operation} - ${Date.now() - recordTime}ms`, 'RESPONSE')),
+		);
 	}
 }
