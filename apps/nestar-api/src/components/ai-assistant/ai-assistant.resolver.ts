@@ -20,7 +20,6 @@ export class AiAssistantResolver {
 		@Args('input') input: AiFillJobFormInput,
 		@AuthUser() user: any,
 	): Promise<AiFillJobFormResult> {
-		console.log('Mutation: aiFillJobForm');
 		return await this.aiService.fillJobForm(String(user._id), input.text, !!user.isDemo);
 	}
 }

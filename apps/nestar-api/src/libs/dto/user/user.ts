@@ -1,7 +1,6 @@
 import { Field, Int, ObjectType } from '@nestjs/graphql';
 import mongoose from 'mongoose';
 import { UserRole, UserStatus, UserAuthType } from '../../enums/user.enum';
-import { TotalCounter } from '../common/common';
 import { Organization } from '../organization/organization';
 
 @ObjectType()
@@ -85,11 +84,3 @@ export class SignupResponse {
 	user: User;
 }
 
-@ObjectType()
-export class Users {
-	@Field(() => [User])
-	list: User[];
-
-	@Field(() => [TotalCounter], { nullable: true })
-	metaCounter: TotalCounter[];
-}

@@ -822,7 +822,6 @@ export class ServiceRequestService {
 
 		// Parse list and normalize fields
 		const list = listResult.length ? listResult[0].list : [];
-		const totalFiltered = listResult.length && listResult[0].total.length ? listResult[0].total[0].count : 0;
 
 		// Normalize fields and handle null values for old records
 		const normalizedList = list.map((req: any) => {

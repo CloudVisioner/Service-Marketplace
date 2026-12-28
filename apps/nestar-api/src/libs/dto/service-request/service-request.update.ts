@@ -1,6 +1,6 @@
 import { Field, InputType } from '@nestjs/graphql';
 import { IsNotEmpty, IsOptional, MaxLength } from 'class-validator';
-import { ServiceRequestStatus, Urgency } from '../../enums/service-request.enum';
+import { Urgency } from '../../enums/service-request.enum';
 import { ObjectId } from 'mongoose';
 
 /**

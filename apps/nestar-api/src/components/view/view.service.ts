@@ -12,7 +12,6 @@ export class ViewService {
 	public async recordView(input: ViewInput): Promise<View | null> {
 		const viewExist = await this.checkViewExistence(input);
 		if (!viewExist) {
-			console.log('New View Insertion');
 			return await this.viewModel.create(input);
 		} else return null;
 	}

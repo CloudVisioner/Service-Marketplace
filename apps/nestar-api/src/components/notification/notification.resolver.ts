@@ -18,7 +18,6 @@ export class NotificationResolver {
 		@Args('input') input: NotificationInquiry,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Notifications> {
-		console.log('Query: getMyNotifications');
 		return await this.notificationService.getUserNotifications(userId, input);
 	}
 
@@ -28,7 +27,6 @@ export class NotificationResolver {
 		@Args('notificationId') notificationId: string,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Notification> {
-		console.log('Mutation: markNotificationAsRead');
 		const notificationIdObj = shapeIntoMongoObjectId(notificationId);
 		return await this.notificationService.markAsRead(notificationIdObj, userId);
 	}
@@ -36,7 +34,6 @@ export class NotificationResolver {
 	@UseGuards(AuthGuard)
 	@Mutation(() => Number)
 	public async markAllNotificationsAsRead(@AuthUser('_id') userId: ObjectId): Promise<number> {
-		console.log('Mutation: markAllNotificationsAsRead');
 		return await this.notificationService.markAllAsRead(userId);
 	}
 
@@ -46,7 +43,6 @@ export class NotificationResolver {
 		@Args('input', { nullable: true }) input: NotificationInquiry,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<number> {
-		console.log('Query: getUnreadNotificationCount');
 		return await this.notificationService.getUnreadCount(userId, input);
 	}
 
@@ -56,7 +52,6 @@ export class NotificationResolver {
 		@Args('notificationId') notificationId: string,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Notification> {
-		console.log('Mutation: deleteNotification');
 		const notificationIdObj = shapeIntoMongoObjectId(notificationId);
 		return await this.notificationService.deleteNotification(notificationIdObj, userId);
 	}
@@ -64,7 +59,6 @@ export class NotificationResolver {
 	@UseGuards(AuthGuard)
 	@Mutation(() => Number)
 	public async deleteAllNotifications(@AuthUser('_id') userId: ObjectId): Promise<number> {
-		console.log('Mutation: deleteAllNotifications');
 		return await this.notificationService.deleteAllNotifications(userId);
 	}
 }

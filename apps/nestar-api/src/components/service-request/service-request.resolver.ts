@@ -30,7 +30,6 @@ export class ServiceRequestResolver {
 		@Args('input') input: ServiceRequestInput,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<ServiceRequest> {
-		console.log('Mutation: createServiceRequest');
 		return await this.serviceRequestService.createServiceRequest(userId, input);
 	}
 
@@ -46,7 +45,6 @@ export class ServiceRequestResolver {
 		@Args('input') input: ServiceRequestUpdate,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<ServiceRequest> {
-		console.log('Mutation: updateServiceRequest');
 		return await this.serviceRequestService.updateServiceRequest(userId, input);
 	}
 
@@ -57,7 +55,6 @@ export class ServiceRequestResolver {
 		@Args('input') input: ServiceRequestInquiry,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<ServiceRequests> {
-		console.log('Query: getMyServiceRequests');
 		return await this.serviceRequestService.getMyServiceRequests(userId, input);
 	}
 
@@ -67,7 +64,6 @@ export class ServiceRequestResolver {
 		@Args('requestId') requestId: string,
 		@AuthUser('_id') userId: ObjectId | null,
 	): Promise<ServiceRequest> {
-		console.log('Query: getServiceRequest');
 		const requestIdObj = shapeIntoMongoObjectId(requestId);
 		return await this.serviceRequestService.getServiceRequest(userId, requestIdObj);
 	}
@@ -78,7 +74,6 @@ export class ServiceRequestResolver {
 		@Args('input') input: ServiceRequestInquiry,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<ServiceRequests> {
-		console.log('Query: getServiceRequests');
 		return await this.serviceRequestService.getAllServiceRequests(userId, input);
 	}
 
@@ -91,7 +86,6 @@ export class ServiceRequestResolver {
 		@AuthUser('_id') userId: ObjectId,
 		@AuthUser('userRole') userRole: string,
 	): Promise<ServiceRequest> {
-		console.log('Mutation: updateServiceRequestStatus');
 		const requestIdObj = shapeIntoMongoObjectId(requestId);
 		return await this.serviceRequestService.updateServiceRequestStatus(requestIdObj, status, userId, userRole);
 	}
@@ -111,7 +105,6 @@ export class ServiceRequestResolver {
 		@Args('input', { nullable: true }) input: BuyerServiceRequestFilterInput,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<BuyerServiceRequests> {
-		console.log('Query: getBuyerServiceRequests');
 		return await this.serviceRequestService.getBuyerServiceRequests(userId, input || {});
 	}
 
@@ -125,7 +118,6 @@ export class ServiceRequestResolver {
 	public async getBuyerDashboardStats(
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<BuyerDashboardStats> {
-		console.log('Query: getBuyerDashboardStats');
 		return await this.serviceRequestService.getBuyerDashboardStats(userId);
 	}
 }

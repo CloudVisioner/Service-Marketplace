@@ -18,14 +18,12 @@ export class OrderResolver {
 	@UseGuards(AuthGuard)
 	@Query(() => Orders)
 	public async getMyOrders(@Args('input') input: OrderInquiry, @AuthUser('_id') userId: ObjectId): Promise<Orders> {
-		console.log('Query: getMyOrders');
 		return await this.orderService.getMyOrders(userId, input);
 	}
 
 	@UseGuards(AuthGuard)
 	@Query(() => Order)
 	public async getOrder(@Args('orderId') orderId: string, @AuthUser('_id') userId: ObjectId): Promise<Order> {
-		console.log('Query: getOrder');
 		return await this.orderService.getOrder(userId, shapeIntoMongoObjectId(orderId));
 	}
 
@@ -33,7 +31,6 @@ export class OrderResolver {
 	@UseGuards(AuthGuard, RolesGuard)
 	@Mutation(() => Order)
 	public async startOrder(@Args('orderId') orderId: string, @AuthUser('_id') userId: ObjectId): Promise<Order> {
-		console.log('Mutation: startOrder');
 		return await this.orderService.startOrder(shapeIntoMongoObjectId(orderId), userId);
 	}
 
@@ -41,7 +38,6 @@ export class OrderResolver {
 	@UseGuards(AuthGuard, RolesGuard)
 	@Mutation(() => Order)
 	public async deliverOrder(@Args('orderId') orderId: string, @AuthUser('_id') userId: ObjectId): Promise<Order> {
-		console.log('Mutation: deliverOrder');
 		return await this.orderService.deliverOrder(shapeIntoMongoObjectId(orderId), userId);
 	}
 
@@ -49,7 +45,6 @@ export class OrderResolver {
 	@UseGuards(AuthGuard, RolesGuard)
 	@Mutation(() => Order)
 	public async completeOrder(@Args('orderId') orderId: string, @AuthUser('_id') userId: ObjectId): Promise<Order> {
-		console.log('Mutation: completeOrder');
 		return await this.orderService.completeOrder(shapeIntoMongoObjectId(orderId), userId);
 	}
 
@@ -57,7 +52,6 @@ export class OrderResolver {
 	@UseGuards(AuthGuard, RolesGuard)
 	@Mutation(() => Order)
 	public async cancelOrder(@Args('orderId') orderId: string, @AuthUser('_id') userId: ObjectId): Promise<Order> {
-		console.log('Mutation: cancelOrder');
 		return await this.orderService.cancelOrder(shapeIntoMongoObjectId(orderId), userId);
 	}
 }

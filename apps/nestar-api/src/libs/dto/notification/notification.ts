@@ -1,4 +1,4 @@
-import { Field, Int, ObjectType } from '@nestjs/graphql';
+import { Field, ObjectType } from '@nestjs/graphql';
 import mongoose from 'mongoose';
 import { NotificationType } from '../../enums/notification.enum';
 import { User } from '../user/user';

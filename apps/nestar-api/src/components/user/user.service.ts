@@ -9,7 +9,6 @@ import { Message } from '../../libs/enums/common.enum';
 import { AuthService } from '../auth/auth.service';
 import { UserUpdate } from '../../libs/dto/user/user.update';
 import { T } from '../../libs/types/common';
-import { LikeService } from '../like/like.service';
 import { isDemoMode, isReservedNick } from '../../demo/demo-accounts';
 import { createSandbox, endSandbox } from '../../demo/sandbox';
 import { runAsSystem } from '../../demo/sandbox-context';
@@ -22,12 +21,10 @@ import { hideDemoSuffix } from '../../demo/demo-suffix';
 export class UserService {
 	constructor(
 		@InjectModel('User') private readonly userModel: Model<User>,
-		@InjectModel('Follow') private readonly followModel: Model<any>,
 		@InjectModel('ServiceRequest') private readonly serviceRequestModel: Model<any>,
 		@InjectModel('Quote') private readonly quoteModel: Model<any>,
 		@InjectModel('Organization') private readonly organizationModel: Model<any>,
 		private authService: AuthService,
-		private likeService: LikeService,
 	) {}
 
 	public async signup(input: SignupInput): Promise<SignupResponse> {
@@ -61,9 +58,7 @@ export class UserService {
 		signupData.userPassword = await this.authService.hashPassword(userInput.userPassword);
 		
 		try {
-			console.log('Creating user with data:', { userEmail: signupData.userEmail, userNick: signupData.userNick, userRole: signupData.userRole });
 			const createdUser = await this.userModel.create(signupData);
-			console.log('User created successfully:', createdUser._id);
 			
 			// Fetch full user data with organization populated - using lean() to get plain object
 			const fullUser = await this.userModel

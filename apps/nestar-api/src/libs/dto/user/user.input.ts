@@ -1,9 +1,7 @@
-import { Field, InputType, Int } from '@nestjs/graphql';
-import { IsIn, IsNotEmpty, IsOptional, IsString, Length, Min, IsEmail } from 'class-validator';
+import { Field, InputType } from '@nestjs/graphql';
+import { IsNotEmpty, IsOptional, IsString, Length, IsEmail } from 'class-validator';
 import { IsPersonName } from '../../names';
-import { UserRole, UserStatus, UserAuthType } from '../../enums/user.enum';
-import { availableUserSorts } from '../../config';
-import { Direction } from '../../enums/common.enum';
+import { UserRole, UserAuthType } from '../../enums/user.enum';
 
 @InputType()
 export class SignupInput {
@@ -87,48 +85,6 @@ export class LoginInput {
 	@Length(5, 64)
 	@Field(() => String)
 	userPassword: string;
-}
-
-@InputType()
-class UISearch {
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	userStatus?: UserStatus;
-
-	@IsOptional()
-	@Field(() => String, { nullable: true })
-	userRole?: UserRole;
-
-	@IsNotEmpty()
-	@Field(() => String, { nullable: true })
-	text?: string;
-}
-
-@InputType()
-export class UsersInquiry {
-	@IsNotEmpty()
-	@Min(1)
-	@Field(() => Int)
-	page: number;
-
-	@IsNotEmpty()
-	@Min(1)
-	@Field(() => Int)
-	limit: number;
-
-	@IsOptional()
-	@IsIn(availableUserSorts)
-	@Field(() => String, { nullable: true })
-	sort?: string;
-
-	@IsOptional()
-	@IsIn(availableUserSorts)
-	@Field(() => Direction, { nullable: true })
-	direction?: Direction;
-
-	@IsNotEmpty()
-	@Field(() => UISearch)
-	search: UISearch;
 }
 
 @InputType()

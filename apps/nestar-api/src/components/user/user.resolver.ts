@@ -30,13 +30,11 @@ export class UserResolver {
 
 	@Mutation(() => SignupResponse)
 	public async signup(@Args('input') input: SignupInput, @Context() ctx: any): Promise<SignupResponse> {
-		console.log('Mutation: signup');
 		return await limitedSignup(ctx, () => this.userService.signup(input));
 	}
 
 	@Mutation(() => User)
 	public async login(@Args('input') input: LoginInput, @Context() ctx: any): Promise<User> {
-		console.log('Mutation: login');
 		return await limitedLogin('user', input.userNick, ctx, () => this.userService.login(input));
 	}
 
@@ -47,29 +45,24 @@ export class UserResolver {
 
 	@Mutation(() => User)
 	public async demoLogin(@Args('role') role: string, @Context() ctx: any): Promise<User> {
-		console.log('Mutation: demoLogin');
 		return await this.userService.demoLogin(role, clientIp(ctx));
 	}
 
 	@UseGuards(AuthGuard)
 	@Mutation(() => User)
 	public async demoSwitchRole(@AuthUser() user: any): Promise<User> {
-		console.log('Mutation: demoSwitchRole');
 		return await this.userService.demoSwitchRole(user?.demoSandboxId, user?.userRole);
 	}
 
 	@UseGuards(AuthGuard)
 	@Mutation(() => Boolean)
 	public async endDemoSandbox(@AuthUser() user: any): Promise<boolean> {
-		console.log('Mutation: endDemoSandbox');
 		return await this.userService.endDemo(user?.demoSandboxId);
 	}
 
 	@UseGuards(AuthGuard)
 	@Query(() => String)
 	public async checkAuth(@AuthUser('userNick') userNick: string): Promise<string> {
-		console.log('Query: checkAuth');
-		console.log('userNick:', userNick);
 		return await `Hi ${userNick}`;
 	}
 
@@ -77,7 +70,6 @@ export class UserResolver {
 	@UseGuards(RolesGuard)
 	@Query(() => String)
 	public async checkAuthRoles(@AuthUser() authUser: User): Promise<string> {
-		console.log('Query: checkAuthRoles');
 		return await `Hi ${authUser.userNick}, you are ${authUser.userRole} (userId: ${authUser._id}) `;
 	}
 
@@ -87,7 +79,6 @@ export class UserResolver {
 		@Args('input') input: UserUpdate,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<User> {
-		console.log('Mutation: updateUser');
 		delete input._id;
 		return await this.userService.updateUser(userId, input);
 	}
@@ -98,9 +89,6 @@ export class UserResolver {
 		@Args('userId', { nullable: true }) input: string | null,
 		@AuthUser('_id') userId: ObjectId | null,
 	): Promise<User> {
-		console.log('Query: getUser');
-		console.log('input userId:', input);
-		console.log('authenticated userId:', userId);
 		
 		// If input is empty/null, use authenticated user's ID as fallback
 		let targetId: ObjectId;
@@ -126,7 +114,6 @@ export class UserResolver {
 		@Args('target') target: string,
 		@AuthUser() authUser: User,
 	): Promise<string> {
-		console.log('Mutation: imageUploader');
 		this.assertUploadAllowed(target, authUser);
 
 		const { createReadStream } = await file;
@@ -143,7 +130,6 @@ export class UserResolver {
 		@Args('target') target: string,
 		@AuthUser() authUser: User,
 	): Promise<string[]> {
-		console.log('Mutation: imagesUploader');
 		this.assertUploadAllowed(target, authUser);
 
 		const results = await Promise.allSettled(
@@ -180,7 +166,6 @@ export class UserResolver {
 		@Args('input') input: ChangePasswordInput,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<boolean> {
-		console.log('Mutation: changeMyPassword');
 		await this.userService.changeMyPassword(userId, input);
 		return true;
 	}
@@ -195,7 +180,6 @@ export class UserResolver {
 	public async getMyProfile(
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<User> {
-		console.log('Query: getMyProfile');
 		return await this.userService.getMyProfile(userId);
 	}
 
@@ -210,7 +194,6 @@ export class UserResolver {
 		@Args('input') input: UpdateProviderProfileInput,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<User> {
-		console.log('Mutation: updateProviderProfile');
 		return await this.userService.updateProviderProfile(userId, input);
 	}
 }

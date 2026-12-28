@@ -15,7 +15,6 @@ export class AdminGuard implements CanActivate {
 		const requiredRoles = this.reflector.get<UserRole[]>('roles', context.getHandler());
 		const adminRoles = [UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.CONTENT_ADMIN];
 
-		console.info(`--- AdminGuard: Checking admin access ---`);
 
 		const contextType = context.getType<'graphql' | 'http' | 'rpc'>();
 

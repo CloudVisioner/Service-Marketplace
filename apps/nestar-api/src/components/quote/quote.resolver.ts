@@ -4,7 +4,6 @@ import { QuoteService } from './quote.service';
 import { Quote } from '../../libs/dto/quote/quote';
 import { QuoteInput } from '../../libs/dto/quote/quote.input';
 import { QuoteUpdate } from '../../libs/dto/quote/quote.update';
-import { AcceptQuoteInput } from '../../libs/dto/quote/accept-quote.input';
 import { AcceptQuoteResponse } from '../../libs/dto/quote/accept-quote-response';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -28,7 +27,6 @@ export class QuoteResolver {
 		@Args('input') input: QuoteInput,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Quote> {
-		console.log('Mutation: createQuote');
 		const orgIdObj = shapeIntoMongoObjectId(orgId);
 		return await this.quoteService.createQuote(orgIdObj, userId, input);
 	}
@@ -40,7 +38,6 @@ export class QuoteResolver {
 		@Args('quoteId') quoteId: string,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<AcceptQuoteResponse> {
-		console.log('Mutation: acceptQuote');
 		const quoteIdObj = shapeIntoMongoObjectId(quoteId);
 		const result = await this.quoteService.acceptQuote(quoteIdObj, userId);
 		return {
@@ -57,7 +54,6 @@ export class QuoteResolver {
 		@Args('quoteId') quoteId: string,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Quote> {
-		console.log('Mutation: rejectQuote');
 		const quoteIdObj = shapeIntoMongoObjectId(quoteId);
 		return await this.quoteService.rejectQuote(quoteIdObj, userId);
 	}
@@ -68,7 +64,6 @@ export class QuoteResolver {
 		@Args('requestId') requestId: string,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Quote[]> {
-		console.log('Query: getQuotesByRequest');
 		const requestIdObj = shapeIntoMongoObjectId(requestId);
 		return await this.quoteService.getQuotesByRequest(requestIdObj, userId);
 	}
@@ -80,7 +75,6 @@ export class QuoteResolver {
 		@AuthUser('_id') userId: ObjectId,
 		@AuthUser('userRole') userRole: string,
 	): Promise<Quote[]> {
-		console.log('Query: getQuotesByOrganization');
 		const orgIdObj = shapeIntoMongoObjectId(orgId);
 		return await this.quoteService.getQuotesByOrganization(orgIdObj, userId, userRole);
 	}
@@ -92,7 +86,6 @@ export class QuoteResolver {
 		@Args('input') input: QuoteUpdate,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Quote> {
-		console.log('Mutation: updateQuote');
 		const quoteIdObj = shapeIntoMongoObjectId(input.quoteId);
 		return await this.quoteService.updateQuote(quoteIdObj, userId, input);
 	}
@@ -104,7 +97,6 @@ export class QuoteResolver {
 		@Args('quoteId') quoteId: string,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Quote> {
-		console.log('Mutation: deleteQuote');
 		const quoteIdObj = shapeIntoMongoObjectId(quoteId);
 		return await this.quoteService.deleteQuote(quoteIdObj, userId);
 	}
@@ -116,7 +108,6 @@ export class QuoteResolver {
 		@Args('requestId') requestId: string,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Quote[]> {
-		console.log('Query: getProvidersQuote');
 		const requestIdObj = shapeIntoMongoObjectId(requestId);
 		return await this.quoteService.getProvidersQuote(requestIdObj, userId);
 	}

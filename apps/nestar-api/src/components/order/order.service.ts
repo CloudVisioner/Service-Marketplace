@@ -23,7 +23,6 @@ export class OrderService {
 		@InjectModel('Order') private orderModel: Model<Order>,
 		@InjectModel('Quote') private quoteModel: Model<any>,
 		@InjectModel('ServiceRequest') private serviceRequestModel: Model<any>,
-		@InjectModel('Organization') private organizationModel: Model<any>,
 		@InjectModel('User') private userModel: Model<any>,
 		@InjectConnection() private connection: Connection,
 		private notificationService: NotificationService,

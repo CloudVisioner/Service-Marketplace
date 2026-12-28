@@ -12,14 +12,11 @@ import { AuthUser } from '../auth/decorators/authUser.decorator';
 import { UserRole } from '../../libs/enums/user.enum';
 import { ObjectId } from 'mongoose';
 import { shapeIntoMongoObjectId } from '../../libs/config';
-import { LikeService } from '../like/like.service';
-import { LikeGroup } from '../../libs/enums/like.enum';
 
 @Resolver()
 export class OrganizationResolver {
 	constructor(
 		private readonly organizationService: OrganizationService,
-		private readonly likeService: LikeService,
 	) {}
 
 	@Roles(UserRole.PROVIDER, UserRole.BUYER)
@@ -29,9 +26,6 @@ export class OrganizationResolver {
 		@Args('input') input: OrganizationInput,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Organization> {
-		console.log('Mutation: createOrganization');
-		console.log('Authenticated user ID from decorator:', userId);
-		console.log('Authenticated user ID type:', typeof userId);
 		
 		if (!userId) {
 			throw new BadRequestException('User ID not found in authentication token. Please login again.');
@@ -47,7 +41,6 @@ export class OrganizationResolver {
 		@AuthUser('_id') userId: ObjectId,
 		@AuthUser('userRole') userRole: string,
 	): Promise<Organization> {
-		console.log('Query: getOrganization');
 		const orgIdObj = shapeIntoMongoObjectId(orgId);
 		return await this.organizationService.getOrganization(orgIdObj, userId, userRole);
 	}
@@ -55,14 +48,12 @@ export class OrganizationResolver {
 	@UseGuards(AuthGuard)
 	@Query(() => Organizations)
 	public async getOrganizations(@Args('input') input: OrganizationInquiry): Promise<Organizations> {
-		console.log('Query: getOrganizations');
 		return await this.organizationService.getOrganizations(input);
 	}
 
 	@UseGuards(AuthGuard)
 	@Query(() => [Organization])
 	public async getMyOrganizations(@AuthUser('_id') userId: ObjectId): Promise<Organization[]> {
-		console.log('Query: getMyOrganizations');
 		return await this.organizationService.getMyOrganizations(userId);
 	}
 
@@ -74,7 +65,6 @@ export class OrganizationResolver {
 		@AuthUser('_id') userId: ObjectId,
 		@AuthUser('userRole') userRole: string,
 	): Promise<Organization> {
-		console.log('Mutation: updateOrganization');
 		
 		if (!input.orgId) {
 			throw new BadRequestException('Organization ID is required.');
@@ -93,7 +83,6 @@ export class OrganizationResolver {
 		@Args('orgId') orgId: string,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Organization> {
-		console.log('Mutation: likeTargetOrganization');
 		const orgIdObj = shapeIntoMongoObjectId(orgId);
 		return await this.organizationService.likeTargetOrganization(userId, orgIdObj);
 	}
@@ -101,7 +90,6 @@ export class OrganizationResolver {
 	// 1. Get Providers By Category (Public - No Auth Required)
 	@Query(() => Organizations)
 	public async getProvidersByCategory(@Args('input') input: ProviderCategoryInput): Promise<Organizations> {
-		console.log('Query: getProvidersByCategory');
 		return await this.organizationService.getProvidersByCategory(input);
 	}
 
@@ -112,7 +100,6 @@ export class OrganizationResolver {
 		@Args('orgId') orgId: string,
 		@AuthUser('_id') userId?: ObjectId | null,
 	): Promise<Organization> {
-		console.log('Query: getProviderDetail');
 		const orgIdObj = shapeIntoMongoObjectId(orgId, 'orgId');
 		return await this.organizationService.getProviderDetail(orgIdObj, userId);
 	}
@@ -120,7 +107,6 @@ export class OrganizationResolver {
 	// 3. Get Providers Sorted (Public - No Auth Required)
 	@Query(() => Organizations)
 	public async getProvidersSorted(@Args('input') input: ProviderSortInput): Promise<Organizations> {
-		console.log('Query: getProvidersSorted');
 		return await this.organizationService.getProvidersSorted(input);
 	}
 
@@ -136,7 +122,6 @@ export class OrganizationResolver {
 		@Args('input') input: BuyerOrganizationInput,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Organization> {
-		console.log('Mutation: createOrUpdateBuyerOrganization');
 
 		if (!userId) {
 			throw new BadRequestException('User ID not found in authentication token. Please login again.');
@@ -152,7 +137,6 @@ export class OrganizationResolver {
 	public async getBuyerOrganization(
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Organization | null> {
-		console.log('Query: getBuyerOrganization');
 		return await this.organizationService.getBuyerOrganization(userId);
 	}
 
@@ -170,7 +154,6 @@ export class OrganizationResolver {
 	public async getProviderOrganization(
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Organization | null> {
-		console.log('Query: getProviderOrganization');
 		return await this.organizationService.getProviderOrganization(userId);
 	}
 
@@ -185,7 +168,6 @@ export class OrganizationResolver {
 		@Args('input') input: ProviderOrganizationInput,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Organization> {
-		console.log('Mutation: createProviderOrgProf');
 		return await this.organizationService.createProviderOrgProf(userId, input);
 	}
 
@@ -200,7 +182,6 @@ export class OrganizationResolver {
 		@Args('input') input: UpdateProviderOrganizationInput,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Organization> {
-		console.log('Mutation: updateProviderOrgProf');
 		return await this.organizationService.updateProviderOrgProf(userId, input);
 	}
 
@@ -214,7 +195,6 @@ export class OrganizationResolver {
 		@Args('input') input: RateOrganizationInput,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Organization> {
-		console.log('Mutation: rateOrganization');
 		return await this.organizationService.rateOrganization(userId, input.orgId, input.rating, input.comment);
 	}
 }

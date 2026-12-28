@@ -231,22 +231,13 @@ export class OrganizationService {
 		// Ensure userId is properly converted to ObjectId
 		const userIdObj = shapeIntoMongoObjectId(userId);
 		
-		console.log('Creating organization - userId type:', typeof userId);
-		console.log('Creating organization - userId value:', userId);
-		console.log('Creating organization - userIdObj:', userIdObj?.toString());
 
 		// Verify the user exists in the database
 		const creator = await this.userModel.findById(userIdObj).exec();
 		if (!creator) {
-			console.error('User lookup failed - userId:', userIdObj?.toString());
-			console.error('User lookup failed - userId type:', typeof userIdObj);
-			// Try to find user by other means for debugging
-			const allUsers = await this.userModel.find({ userRole: 'PROVIDER' }).limit(5).select('_id userNick userRole').exec();
-			console.error('Available provider users:', allUsers.map(u => ({ id: u._id.toString(), nick: u.userNick })));
 			throw new BadRequestException(`User not found in database. The authentication token contains user ID ${userIdObj?.toString()}, but this user does not exist. Please log out and log back in with the correct account.`);
 		}
 
-		console.log('User found:', creator._id.toString(), creator.userNick, creator.userRole);
 
 		// Validate orgType matches user role
 		// Rule: User.role = PROVIDER → owns SERVICE_PROVIDER org
@@ -293,7 +284,6 @@ export class OrganizationService {
 				orgOwnerUserId: userIdObj, // Ensure we use the authenticated user's ID
 			};
 
-			console.log('Organization data with owner ID:', { ...orgData, orgOwnerUserId: userIdObj.toString() });
 
 			const result = await this.organizationModel.create(orgData);
 
@@ -305,7 +295,6 @@ export class OrganizationService {
 			).exec();
 			await this.linkFirstOrganization(userIdObj, result._id);
 
-			console.log('Organization created successfully. Owner ID:', result.orgOwnerUserId?.toString());
 
 			// Normalize subCategory to array
 			return this.normalizeOrganizationFields(result.toObject());

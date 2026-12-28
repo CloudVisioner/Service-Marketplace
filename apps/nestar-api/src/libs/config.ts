@@ -1,17 +1,7 @@
 import { ObjectId } from 'bson';
 import { BadRequestException } from '@nestjs/common';
-import { v4 as uuidv4 } from 'uuid';
-import * as path from 'path';
 import { T } from './types/common';
 
-export const availableUserSorts = ['createdAt', 'updatedAt'];
-
-export const validMimeTypes = ['image/png', 'image/jpg', 'image/jpeg'];
-
-export const getSerialForImage = (filename: string) => {
-	const ext = path.parse(filename).ext;
-	return uuidv4() + ext;
-};
 
 export const shapeIntoMongoObjectId = (target: any, fieldName: string = 'ID') => {
 	if (target instanceof ObjectId) {
@@ -106,11 +96,3 @@ export const lookupAuthUserFollowed = (input: LookupAuthUserFollowed) => {
 	};
 };
 
-export const lookupUser = {
-	$lookup: {
-		from: 'users',
-		localField: 'userId',
-		foreignField: '_id',
-		as: 'userData',
-	},
-};

@@ -41,7 +41,6 @@ export class AdminResolver {
 
 	@Mutation(() => AdminLoginResponse)
 	public async adminLogin(@Args('input') input: AdminLoginInput, @Context() ctx: any): Promise<AdminLoginResponse> {
-		console.log('Mutation: adminLogin');
 		const user = await limitedLogin('admin', input.userEmail, ctx, () =>
 			this.authService.adminLogin(input.userEmail, input.password),
 		);
@@ -61,7 +60,6 @@ export class AdminResolver {
 
 	@Mutation(() => AdminLoginResponse)
 	public async adminSignup(@Args('input') input: AdminSignupInput): Promise<AdminLoginResponse> {
-		console.log('Mutation: adminSignup');
 		const user = await this.authService.adminSignup(input.userNick, input.userEmail, input.password);
 		const token = await this.authService.createUserToken(user);
 		return {
@@ -84,14 +82,12 @@ export class AdminResolver {
 	@UseGuards(AuthGuard, AdminGuard)
 	@Query(() => GetAllUsersResponse)
 	public async getAllUsers(@Args('input') input: GetAllUsersInput): Promise<GetAllUsersResponse> {
-		console.log('Query: getAllUsers');
 		return await this.adminService.getAllUsers(input);
 	}
 
 	@UseGuards(AuthGuard, AdminGuard)
 	@Query(() => User)
 	public async getUserById(@Args('userId') userId: string): Promise<User> {
-		console.log('Query: getUserById');
 		return await this.adminService.getUserById(userId);
 	}
 
@@ -101,7 +97,6 @@ export class AdminResolver {
 		@Args('userId') userId: string,
 		@AuthUser('_id') adminId: ObjectId,
 	): Promise<User> {
-		console.log('Mutation: suspendUser');
 		return await this.adminService.suspendUser(userId, adminId);
 	}
 
@@ -111,7 +106,6 @@ export class AdminResolver {
 		@Args('userId') userId: string,
 		@AuthUser('_id') adminId: ObjectId,
 	): Promise<User> {
-		console.log('Mutation: activateUser');
 		return await this.adminService.activateUser(userId, adminId);
 	}
 
@@ -122,7 +116,6 @@ export class AdminResolver {
 		@Args('makeAdmin') makeAdmin: boolean,
 		@AuthUser('_id') adminId: ObjectId,
 	): Promise<User> {
-		console.log('Mutation: setUserAdmin');
 		return await this.adminService.setUserAdmin(userId, makeAdmin, adminId);
 	}
 
@@ -133,7 +126,6 @@ export class AdminResolver {
 	@UseGuards(AuthGuard, AdminGuard)
 	@Query(() => GetAllOrganizationsResponse)
 	public async getAllOrganizations(@Args('input') input: GetAllOrganizationsInput): Promise<GetAllOrganizationsResponse> {
-		console.log('Query: getAllOrganizations');
 		return await this.adminService.getAllOrganizations(input);
 	}
 
@@ -143,7 +135,6 @@ export class AdminResolver {
 		@Args('organizationId') organizationId: string,
 		@AuthUser('_id') adminId: ObjectId,
 	): Promise<any> {
-		console.log('Mutation: suspendOrganization');
 		return await this.adminService.suspendOrganization(organizationId, adminId);
 	}
 
@@ -153,7 +144,6 @@ export class AdminResolver {
 		@Args('organizationId') organizationId: string,
 		@AuthUser('_id') adminId: ObjectId,
 	): Promise<any> {
-		console.log('Mutation: activateOrganization');
 		return await this.adminService.activateOrganization(organizationId, adminId);
 	}
 
@@ -169,14 +159,12 @@ export class AdminResolver {
 		@Args('hidden') hidden: boolean,
 		@AuthUser('_id') adminId: ObjectId,
 	): Promise<SuccessResponse> {
-		console.log('Mutation: setContentHidden');
 		return { success: await this.adminService.setContentHidden(type, id, hidden, adminId) };
 	}
 
 	@UseGuards(AuthGuard, AdminGuard)
 	@Query(() => GetAllReviewsResponse)
 	public async getAllReviews(@Args('input') input: GetAllReviewsInput): Promise<GetAllReviewsResponse> {
-		console.log('Query: getAllReviews');
 		return await this.adminService.getAllReviews(input);
 	}
 
@@ -190,7 +178,6 @@ export class AdminResolver {
 		@Args('input') input: GetAllServiceRequestsInput,
 		@AuthUser('_id') adminId: ObjectId,
 	): Promise<GetAllServiceRequestsResponse> {
-		console.log('Query: getAllServiceRequests');
 		// Convert admin input to service request inquiry format
 		const serviceRequestInquiry: any = {
 			page: input.page,
@@ -210,7 +197,6 @@ export class AdminResolver {
 		@Args('requestId') requestId: string,
 		@AuthUser('_id') adminId: ObjectId,
 	): Promise<ServiceRequest> {
-		console.log('Mutation: closeServiceRequest');
 		const result: any = await this.serviceRequestService.closeServiceRequestForAdmin(requestId, adminId);
 		await this.auditService.logAction(AuditAction.REQUEST_CLOSED, AuditTargetType.SERVICE_REQUEST, result._id, String(result.reqTitle).slice(0, 80), 'Closed by admin', adminId);
 		return result;
@@ -223,14 +209,12 @@ export class AdminResolver {
 	@UseGuards(AuthGuard, AdminGuard)
 	@Query(() => GetAllQuotesResponse)
 	public async getAllQuotes(@Args('input') input: GetAllQuotesInput): Promise<GetAllQuotesResponse> {
-		console.log('Query: getAllQuotes');
 		return await this.quoteService.getAllQuotesForAdmin(input);
 	}
 
 	@UseGuards(AuthGuard, AdminGuard)
 	@Query(() => Quote)
 	public async getQuoteById(@Args('quoteId') quoteId: string): Promise<Quote> {
-		console.log('Query: getQuoteById');
 		return await this.quoteService.getQuoteByIdForAdmin(quoteId);
 	}
 
@@ -241,7 +225,6 @@ export class AdminResolver {
 	@UseGuards(AuthGuard, AdminGuard)
 	@Query(() => GetAllOrdersResponse)
 	public async getAllOrders(@Args('input') input: GetAllOrdersInput): Promise<GetAllOrdersResponse> {
-		console.log('Query: getAllOrders');
 		return await this.orderService.getAllOrdersForAdmin(input);
 	}
 
@@ -251,7 +234,6 @@ export class AdminResolver {
 		@Args('input') input: ChangeOrderStatusInput,
 		@AuthUser('_id') adminId: ObjectId,
 	): Promise<Order> {
-		console.log('Mutation: changeOrderStatus');
 		const result: any = await this.orderService.changeOrderStatusForAdmin(
 			input.orderId,
 			input.orderStatus,
@@ -268,7 +250,6 @@ export class AdminResolver {
 		@Args('input') input: AddOrderAdminNotesInput,
 		@AuthUser('_id') adminId: ObjectId,
 	): Promise<Order> {
-		console.log('Mutation: addOrderAdminNotes');
 		const result: any = await this.orderService.addOrderAdminNotesForAdmin(input.orderId, input.adminNotes, adminId);
 		await this.auditService.logAction(AuditAction.ORDER_NOTES_ADDED, AuditTargetType.ORDER, result._id, String(result._id).slice(0, 80), 'Note added', adminId);
 		return result;
@@ -283,7 +264,6 @@ export class AdminResolver {
 	 */
 	@Query(() => GetAllArticlesResponse)
 	public async getPublishedArticles(@Args('input') input: GetAllArticlesInput): Promise<GetAllArticlesResponse> {
-		console.log('Query: getPublishedArticles (public)');
 		return await this.articleService.getPublishedArticles(input);
 	}
 
@@ -292,7 +272,6 @@ export class AdminResolver {
 	 */
 	@Query(() => Article)
 	public async getArticleBySlug(@Args('slug') slug: string): Promise<Article> {
-		console.log('Query: getArticleBySlug (public)');
 		return await this.articleService.getArticleBySlug(slug);
 	}
 
@@ -302,7 +281,6 @@ export class AdminResolver {
 	@UseGuards(AuthGuard, AdminGuard)
 	@Query(() => GetAllArticlesResponse)
 	public async getAllArticles(@Args('input') input: GetAllArticlesInput): Promise<GetAllArticlesResponse> {
-		console.log('Query: getAllArticles (admin)');
 		return await this.articleService.getAllArticles(input);
 	}
 
@@ -312,7 +290,6 @@ export class AdminResolver {
 		@Args('input') input: CreateArticleInput,
 		@AuthUser('_id') adminId: ObjectId,
 	): Promise<Article> {
-		console.log('Mutation: createArticle');
 		const result: any = await this.articleService.createArticle(input, adminId);
 		await this.auditService.logAction(AuditAction.ARTICLE_CREATED, AuditTargetType.ARTICLE, result._id, String(result.title).slice(0, 80), 'Article created', adminId);
 		return result;
@@ -324,7 +301,6 @@ export class AdminResolver {
 		@Args('input') input: UpdateArticleInput,
 		@AuthUser('_id') adminId: ObjectId,
 	): Promise<Article> {
-		console.log('Mutation: updateArticle');
 		const result: any = await this.articleService.updateArticle(input, adminId);
 		await this.auditService.logAction(AuditAction.ARTICLE_UPDATED, AuditTargetType.ARTICLE, result._id, String(result.title).slice(0, 80), 'Article updated', adminId);
 		return result;
@@ -336,7 +312,6 @@ export class AdminResolver {
 		@Args('articleId') articleId: string,
 		@AuthUser('_id') adminId: ObjectId,
 	): Promise<SuccessResponse> {
-		console.log('Mutation: deleteArticle');
 		const article: any = await this.articleService.getArticleById(articleId);
 		const result = await this.articleService.deleteArticle(articleId, adminId);
 		await this.auditService.logAction(AuditAction.ARTICLE_DELETED, AuditTargetType.ARTICLE, article._id, String(article.title).slice(0, 80), 'Article deleted', adminId);
@@ -349,7 +324,6 @@ export class AdminResolver {
 		@Args('articleId') articleId: string,
 		@AuthUser('_id') adminId: ObjectId,
 	): Promise<Article> {
-		console.log('Mutation: publishArticle');
 		const result: any = await this.articleService.publishArticle(articleId, adminId);
 		await this.auditService.logAction(AuditAction.ARTICLE_PUBLISHED, AuditTargetType.ARTICLE, result._id, String(result.title).slice(0, 80), 'Article published', adminId);
 		return result;
@@ -361,7 +335,6 @@ export class AdminResolver {
 		@Args('articleId') articleId: string,
 		@AuthUser('_id') adminId: ObjectId,
 	): Promise<Article> {
-		console.log('Mutation: unpublishArticle');
 		const result: any = await this.articleService.unpublishArticle(articleId, adminId);
 		await this.auditService.logAction(AuditAction.ARTICLE_UNPUBLISHED, AuditTargetType.ARTICLE, result._id, String(result.title).slice(0, 80), 'Article unpublished', adminId);
 		return result;
@@ -374,7 +347,6 @@ export class AdminResolver {
 	@UseGuards(AuthGuard, AdminGuard)
 	@Query(() => GetAuditLogsResponse)
 	public async getAuditLogs(@Args('input') input: GetAuditLogsInput): Promise<GetAuditLogsResponse> {
-		console.log('Query: getAuditLogs');
 		return await this.auditService.getAuditLogs(input);
 	}
 
@@ -385,7 +357,6 @@ export class AdminResolver {
 	@UseGuards(AuthGuard, AdminGuard)
 	@Query(() => DashboardStatistics)
 	public async getDashboardStatistics(): Promise<DashboardStatistics> {
-		console.log('Query: getDashboardStatistics');
 		return await this.adminService.getDashboardStatistics();
 	}
 
@@ -398,7 +369,6 @@ export class AdminResolver {
 	 */
 	@Query(() => CSCenterContent)
 	public async getCSCenterContent(): Promise<CSCenterContent> {
-		console.log('Query: getCSCenterContent');
 		return await this.customerSupportService.getCSCenterContent();
 	}
 
@@ -409,7 +379,6 @@ export class AdminResolver {
 	@Mutation(() => CSFAQ)
 	public async createCSFAQ(
 		@Args('input') input: CreateCSFAQInput, @AuthUser('_id') adminId: ObjectId): Promise<CSFAQ> {
-		console.log('Mutation: createCSFAQ');
 		const result: any = await this.customerSupportService.createCSFAQ(input);
 		await this.auditService.logAction(AuditAction.FAQ_CREATED, AuditTargetType.FAQ, result._id, String(result.question).slice(0, 80), 'FAQ created', adminId);
 		return result;
@@ -422,7 +391,6 @@ export class AdminResolver {
 	@Mutation(() => CSFAQ)
 	public async updateCSFAQ(
 		@Args('input') input: UpdateCSFAQInput, @AuthUser('_id') adminId: ObjectId): Promise<CSFAQ> {
-		console.log('Mutation: updateCSFAQ');
 		const result: any = await this.customerSupportService.updateCSFAQ(input);
 		await this.auditService.logAction(AuditAction.FAQ_UPDATED, AuditTargetType.FAQ, result._id, String(result.question).slice(0, 80), 'FAQ updated', adminId);
 		return result;
@@ -435,7 +403,6 @@ export class AdminResolver {
 	@Mutation(() => CSFAQ)
 	public async deleteCSFAQ(
 		@Args('faqId') faqId: string, @AuthUser('_id') adminId: ObjectId): Promise<CSFAQ> {
-		console.log('Mutation: deleteCSFAQ');
 		const result: any = await this.customerSupportService.deleteCSFAQ(faqId);
 		await this.auditService.logAction(AuditAction.FAQ_DELETED, AuditTargetType.FAQ, result._id, String(result.question).slice(0, 80), 'FAQ deleted', adminId);
 		return result;
@@ -449,7 +416,6 @@ export class AdminResolver {
 		@Args('input') input: CreateSupportRequestInput,
 		@Context() ctx: any,
 	): Promise<SupportRequest> {
-		console.log('Mutation: createSupportRequest');
 		return await limitedSupport(ctx, () => this.customerSupportService.createSupportRequest(input));
 	}
 
@@ -462,7 +428,6 @@ export class AdminResolver {
 		@Args('page', { type: () => Int, defaultValue: 1 }) page: number,
 		@Args('limit', { type: () => Int, defaultValue: 50 }) limit: number,
 	): Promise<GetSupportRequestsResponse> {
-		console.log('Query: getSupportRequests');
 		return await this.customerSupportService.getSupportRequests(page, Math.min(Math.max(limit, 1), 100));
 	}
 
@@ -473,7 +438,6 @@ export class AdminResolver {
 		@Args('done') done: boolean,
 		@AuthUser('_id') adminId: ObjectId,
 	): Promise<SupportRequest> {
-		console.log('Mutation: setSupportRequestDone');
 		const result: any = await this.customerSupportService.setSupportRequestDone(requestId, done);
 		const action = done ? AuditAction.SUPPORT_DONE : AuditAction.SUPPORT_REOPENED;
 		await this.auditService.logAction(action, AuditTargetType.SUPPORT, result._id, result.name, done ? 'Marked as done' : 'Reopened', adminId);

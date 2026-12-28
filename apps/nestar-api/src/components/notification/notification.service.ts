@@ -92,9 +92,6 @@ export class NotificationService {
 		const sort: T = { createdAt: -1 };
 		const validTypes = this.validNotificationTypes;
 
-		console.log('NotificationService.getUserNotifications - userId:', userId.toString());
-		console.log('NotificationService.getUserNotifications - match filter:', JSON.stringify(match, null, 2));
-		console.log('NotificationService.getUserNotifications - input:', JSON.stringify(input, null, 2));
 
 		const result = await this.notificationModel
 			.aggregate([
@@ -146,11 +143,6 @@ export class NotificationService {
 			])
 			.exec();
 
-		console.log('NotificationService.getUserNotifications - result count:', result.length);
-		if (result.length && result[0].list) {
-			console.log('NotificationService.getUserNotifications - notifications found:', result[0].list.length);
-			console.log('NotificationService.getUserNotifications - total count:', result[0].metaCounter?.[0]?.total || 0);
-		}
 
 		if (!result.length) {
 			return { list: [], metaCounter: [{ total: 0 }] };
@@ -237,12 +229,9 @@ export class NotificationService {
 			match.type = { $exists: true, $ne: null, $in: this.validNotificationTypes };
 		}
 
-		console.log('NotificationService.getUnreadCount - userId:', userId.toString());
-		console.log('NotificationService.getUnreadCount - match filter:', JSON.stringify(match, null, 2));
 
 		const count = await this.notificationModel.countDocuments(match).exec();
 
-		console.log('NotificationService.getUnreadCount - count:', count);
 
 		return count;
 	}
@@ -273,7 +262,6 @@ export class NotificationService {
 			throw new InternalServerErrorException(Message.REMOVE_FAILED);
 		}
 
-		console.log('NotificationService.deleteNotification - deleted notification ID:', deletedNotification._id.toString());
 
 		return deletedNotification;
 	}
@@ -289,8 +277,6 @@ export class NotificationService {
 			})
 			.exec();
 
-		console.log('NotificationService.deleteAllNotifications - userId:', userId.toString());
-		console.log('NotificationService.deleteAllNotifications - deleted count:', result.deletedCount);
 
 		return result.deletedCount;
 	}
