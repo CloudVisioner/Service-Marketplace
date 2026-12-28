@@ -93,7 +93,7 @@ export class AiAssistantService {
 		});
 		const json = parseModelJson(res.text);
 		if (!json) {
-			await this.log(userId, 'extract', { status: 'error', errorCode: 'bad_json' }, res, true);
+			await this.log(userId, 'extract', { status: 'error', errorCode: 'bad_json' }, res);
 			throw new HttpException(MSG_AI_BUSY, HttpStatus.SERVICE_UNAVAILABLE);
 		}
 		return validateExtraction(json, today, isKorean(text));
@@ -120,7 +120,6 @@ export class AiAssistantService {
 		kind: 'extract' | 'match',
 		data: { status: string; errorCode?: string; durationMs?: number },
 		res?: LlmResponse,
-		_extra?: boolean,
 	): Promise<void> {
 		try {
 			await this.logModel.create({

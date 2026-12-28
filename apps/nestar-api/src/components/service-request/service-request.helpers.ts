@@ -41,3 +41,57 @@ export function normalizeOrganizationData(org: any): any {
 
 	return org;
 }
+
+/** Adds the buyer company and the person who posted to each job request. Returns new objects on every call. */
+export function buyerAndCreatorStages(): any[] {
+	return [
+		{
+			$lookup: {
+				from: 'organizations',
+				localField: 'reqBuyerOrgId',
+				foreignField: '_id',
+				as: 'reqBuyerOrgData',
+			},
+		},
+		{ $unwind: { path: '$reqBuyerOrgData', preserveNullAndEmptyArrays: true } },
+		{
+			$lookup: {
+				from: 'users',
+				localField: 'reqCreatedByUserId',
+				foreignField: '_id',
+				as: 'reqCreatedByUserData',
+			},
+		},
+		{ $unwind: { path: '$reqCreatedByUserData', preserveNullAndEmptyArrays: true } },
+	];
+}
+
+/** Fields that old job records may not have. GraphQL expects null for them, not "missing". */
+const NULLABLE_REQUEST_FIELDS = [
+	'reqBudgetRange',
+	'reqUrgency',
+	'reqNewQuotesCount',
+	'reqTotalLikes',
+	'reqTotalViews',
+	'reqTotalQuotes',
+	'reqSkillsNeeded',
+	'reqAttachments',
+	'reqTitle',
+	'reqDescription',
+	'reqCategory',
+	'reqBuyerOrgId',
+	'reqStatus',
+	'reqDeadline',
+	'reqCreatedByUserId',
+];
+
+/** Fills missing fields with null and maps old company field names, for job request lists. */
+export function normalizeServiceRequest(req: any): any {
+	for (const field of NULLABLE_REQUEST_FIELDS) {
+		if (req[field] === undefined) req[field] = null;
+	}
+	if (req.reqBuyerOrgData) {
+		req.reqBuyerOrgData = normalizeOrganizationData(req.reqBuyerOrgData);
+	}
+	return req;
+}

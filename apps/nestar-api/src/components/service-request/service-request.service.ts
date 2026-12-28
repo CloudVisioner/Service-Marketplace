@@ -275,11 +275,7 @@ export class ServiceRequestService {
 			}
 		}
 
-		// ADMIN can update any service request and reopen CLOSED → OPEN
-		if (userRole === 'ADMIN') {
-			// Admin can make any transition, including reopening CLOSED requests
-			// No validation needed for admin
-		}
+		// ADMIN can make any transition, including reopening CLOSED requests (no check above applies)
 
 		const result = await this.serviceRequestModel
 			.findByIdAndUpdate(

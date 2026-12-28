@@ -7,7 +7,7 @@ import { BuyerOrganizationInput } from '../../libs/dto/organization/organization
 import { Message } from '../../libs/enums/common.enum';
 import { shapeIntoMongoObjectId } from '../../libs/config';
 import { OrganizationStatus } from '../../libs/enums/organization.enum';
-import { stripMongoOperatorKeys, unsetWithoutSetOverlap, normalizeOrganizationFields, linkFirstOrganization } from './organization.helpers';
+import { stripMongoOperatorKeys, unsetWithoutSetOverlap, normalizeOrganizationFields, linkFirstOrganization, ownerLookupStages } from './organization.helpers';
 
 @Injectable()
 export class BuyerOrganizationService {
@@ -239,17 +239,7 @@ export class BuyerOrganizationService {
 		const result = await this.organizationModel
 			.aggregate([
 				{ $match: { orgOwnerUserId: userIdObj, orgType: 'BUYER' } },
-				{
-					$lookup: {
-						from: 'users',
-						localField: 'orgOwnerUserId',
-						foreignField: '_id',
-						as: 'orgOwnerData',
-					},
-				},
-				{
-					$unwind: { path: '$orgOwnerData', preserveNullAndEmptyArrays: true },
-				},
+				...ownerLookupStages(),
 			])
 			.exec();
 

@@ -9,7 +9,7 @@ import { T } from '../../libs/types/common';
 import { shapeIntoMongoObjectId } from '../../libs/config';
 import { OrganizationStatus, OrganizationType } from '../../libs/enums/organization.enum';
 import { UserRole } from '../../libs/enums/user.enum';
-import { getOrgType, stripMongoOperatorKeys, normalizeOrganizationFields } from './organization.helpers';
+import { getOrgType, stripMongoOperatorKeys, normalizeOrganizationFields, ownerLookupStages } from './organization.helpers';
 
 @Injectable()
 export class ProviderOrganizationService {
@@ -42,17 +42,7 @@ export class ProviderOrganizationService {
 						orgType: 'SERVICE_PROVIDER',
 					},
 				},
-				{
-					$lookup: {
-						from: 'users',
-						localField: 'orgOwnerUserId',
-						foreignField: '_id',
-						as: 'orgOwnerData',
-					},
-				},
-				{
-					$unwind: { path: '$orgOwnerData', preserveNullAndEmptyArrays: true },
-				},
+				...ownerLookupStages(),
 			])
 			.exec();
 

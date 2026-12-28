@@ -11,7 +11,7 @@ import { shapeIntoMongoObjectId } from '../../libs/config';
 import { OrganizationStatus } from '../../libs/enums/organization.enum';
 import { currentSandbox } from '../../demo/sandbox-context';
 import { finishedOrderWith, freeToRate } from '../../libs/rating-access';
-import { normalizeOrganizationFields, isSharedForSandbox } from './organization.helpers';
+import { normalizeOrganizationFields, isSharedForSandbox, ownerLookupStages } from './organization.helpers';
 
 @Injectable()
 export class OrganizationMarketService {
@@ -64,17 +64,7 @@ export class OrganizationMarketService {
 						{ $sort: { orgAverageRating: -1, orgTotalProjects: -1 } },
 						{ $skip: skip },
 						{ $limit: limit },
-						{
-							$lookup: {
-								from: 'users',
-								localField: 'orgOwnerUserId',
-								foreignField: '_id',
-								as: 'orgOwnerData',
-							},
-						},
-						{
-							$unwind: { path: '$orgOwnerData', preserveNullAndEmptyArrays: true },
-						},
+						...ownerLookupStages(),
 					],
 					metaCounter: [{ $count: 'total' }],
 				},
@@ -101,17 +91,7 @@ export class OrganizationMarketService {
 		const result = await this.organizationModel
 			.aggregate([
 				{ $match: { _id: { $eq: orgIdObj, $nin: await blockedOrgIds(this.organizationModel.db) }, orgType: 'SERVICE_PROVIDER', orgStatus: OrganizationStatus.ACTIVE } },
-				{
-					$lookup: {
-						from: 'users',
-						localField: 'orgOwnerUserId',
-						foreignField: '_id',
-						as: 'orgOwnerData',
-					},
-				},
-				{
-					$unwind: { path: '$orgOwnerData', preserveNullAndEmptyArrays: true },
-				},
+				...ownerLookupStages(),
 			])
 			.exec();
 
@@ -279,17 +259,7 @@ export class OrganizationMarketService {
 						{ $sort: sortOrder },
 						{ $skip: skip },
 						{ $limit: limit },
-						{
-							$lookup: {
-								from: 'users',
-								localField: 'orgOwnerUserId',
-								foreignField: '_id',
-								as: 'orgOwnerData',
-							},
-						},
-						{
-							$unwind: { path: '$orgOwnerData', preserveNullAndEmptyArrays: true },
-						},
+						...ownerLookupStages(),
 					],
 					metaCounter: [{ $count: 'total' }],
 				},

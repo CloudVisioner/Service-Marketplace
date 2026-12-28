@@ -7,6 +7,7 @@ import { BuyerServiceRequestFilterInput } from '../../libs/dto/service-request/s
 import { ServiceRequestStatus } from '../../libs/enums/service-request.enum';
 import { T } from '../../libs/types/common';
 import { shapeIntoMongoObjectId } from '../../libs/config';
+import { buyerAndCreatorStages } from './service-request.helpers';
 
 @Injectable()
 export class BuyerServiceRequestService {
@@ -60,24 +61,7 @@ export class BuyerServiceRequestService {
 							list: [
 								{ $skip: skip },
 								{ $limit: limit },
-								{
-									$lookup: {
-										from: 'organizations',
-										localField: 'reqBuyerOrgId',
-										foreignField: '_id',
-										as: 'reqBuyerOrgData',
-									},
-								},
-								{ $unwind: { path: '$reqBuyerOrgData', preserveNullAndEmptyArrays: true } },
-								{
-									$lookup: {
-										from: 'users',
-										localField: 'reqCreatedByUserId',
-										foreignField: '_id',
-										as: 'reqCreatedByUserData',
-									},
-								},
-								{ $unwind: { path: '$reqCreatedByUserData', preserveNullAndEmptyArrays: true } },
+								...buyerAndCreatorStages(),
 							],
 							total: [{ $count: 'count' }],
 						},

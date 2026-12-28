@@ -9,7 +9,7 @@ import { Message } from '../../libs/enums/common.enum';
 import { T } from '../../libs/types/common';
 import { shapeIntoMongoObjectId } from '../../libs/config';
 import { jobVisibilityFilter, loadViewer, quoteVisibilityFilter, withVisibility } from './service-request-access';
-import { normalizeOrganizationData } from './service-request.helpers';
+import { normalizeOrganizationData, normalizeServiceRequest, buyerAndCreatorStages } from './service-request.helpers';
 
 @Injectable()
 export class ServiceRequestQueryService {
@@ -54,28 +54,7 @@ export class ServiceRequestQueryService {
 						list: [
 							{ $skip: (input.page - 1) * input.limit },
 							{ $limit: input.limit },
-							{
-								$lookup: {
-									from: 'organizations',
-									localField: 'reqBuyerOrgId',
-									foreignField: '_id',
-									as: 'reqBuyerOrgData',
-								},
-							},
-							{
-								$unwind: { path: '$reqBuyerOrgData', preserveNullAndEmptyArrays: true },
-							},
-							{
-								$lookup: {
-									from: 'users',
-									localField: 'reqCreatedByUserId',
-									foreignField: '_id',
-									as: 'reqCreatedByUserData',
-								},
-							},
-							{
-								$unwind: { path: '$reqCreatedByUserData', preserveNullAndEmptyArrays: true },
-							},
+							...buyerAndCreatorStages(),
 						],
 						metaCounter: [{ $count: 'total' }],
 					},
@@ -90,64 +69,7 @@ export class ServiceRequestQueryService {
 		// Normalize fields and handle null values for old records
 		const normalizedResult = result[0];
 		if (normalizedResult.list) {
-			normalizedResult.list = normalizedResult.list.map((req: any) => {
-				// Ensure reqBudgetRange can be null (GraphQL field is now nullable)
-				// Old records may not have this field, so allow null
-				if (req.reqBudgetRange === undefined) {
-					req.reqBudgetRange = null; // Explicitly set to null for GraphQL
-				}
-				// Ensure reqUrgency can be null (GraphQL field is now nullable)
-				if (req.reqUrgency === undefined) {
-					req.reqUrgency = null; // Explicitly set to null for GraphQL
-				}
-				// Ensure numeric fields can be null (GraphQL fields are now nullable)
-				if (req.reqNewQuotesCount === undefined) {
-					req.reqNewQuotesCount = null; // Explicitly set to null for GraphQL
-				}
-				if (req.reqTotalLikes === undefined) {
-					req.reqTotalLikes = null; // Explicitly set to null for GraphQL
-				}
-				if (req.reqTotalViews === undefined) {
-					req.reqTotalViews = null; // Explicitly set to null for GraphQL
-				}
-				if (req.reqTotalQuotes === undefined) {
-					req.reqTotalQuotes = null; // Explicitly set to null for GraphQL
-				}
-				// Ensure array fields can be null (GraphQL fields are now nullable)
-				if (req.reqSkillsNeeded === undefined) {
-					req.reqSkillsNeeded = null; // Explicitly set to null for GraphQL
-				}
-				if (req.reqAttachments === undefined) {
-					req.reqAttachments = null; // Explicitly set to null for GraphQL
-				}
-				// Ensure core fields can be null (GraphQL fields are now nullable for old records)
-				if (req.reqTitle === undefined) {
-					req.reqTitle = null; // Explicitly set to null for GraphQL
-				}
-				if (req.reqDescription === undefined) {
-					req.reqDescription = null; // Explicitly set to null for GraphQL
-				}
-				if (req.reqCategory === undefined) {
-					req.reqCategory = null; // Explicitly set to null for GraphQL
-				}
-				if (req.reqBuyerOrgId === undefined) {
-					req.reqBuyerOrgId = null; // Explicitly set to null for GraphQL
-				}
-				if (req.reqStatus === undefined) {
-					req.reqStatus = null; // Explicitly set to null for GraphQL
-				}
-				if (req.reqDeadline === undefined) {
-					req.reqDeadline = null; // Explicitly set to null for GraphQL
-				}
-				if (req.reqCreatedByUserId === undefined) {
-					req.reqCreatedByUserId = null; // Explicitly set to null for GraphQL
-				}
-				// Normalize organization data if present
-				if (req.reqBuyerOrgData) {
-					req.reqBuyerOrgData = normalizeOrganizationData(req.reqBuyerOrgData);
-				}
-				return req;
-			});
+			normalizedResult.list = normalizedResult.list.map(normalizeServiceRequest);
 		}
 
 		return normalizedResult;
@@ -165,28 +87,7 @@ export class ServiceRequestQueryService {
 		const result = await this.serviceRequestModel
 			.aggregate([
 				{ $match: withVisibility(visibility, { _id: requestIdObj }) },
-				{
-					$lookup: {
-						from: 'organizations',
-						localField: 'reqBuyerOrgId',
-						foreignField: '_id',
-						as: 'reqBuyerOrgData',
-					},
-				},
-				{
-					$unwind: { path: '$reqBuyerOrgData', preserveNullAndEmptyArrays: true },
-				},
-				{
-					$lookup: {
-						from: 'users',
-						localField: 'reqCreatedByUserId',
-						foreignField: '_id',
-						as: 'reqCreatedByUserData',
-					},
-				},
-				{
-					$unwind: { path: '$reqCreatedByUserData', preserveNullAndEmptyArrays: true },
-				},
+				...buyerAndCreatorStages(),
 				{
 					$lookup: {
 						from: 'quotes',
@@ -334,28 +235,7 @@ export class ServiceRequestQueryService {
 						list: [
 							{ $skip: (input.page - 1) * input.limit },
 							{ $limit: input.limit },
-							{
-								$lookup: {
-									from: 'organizations',
-									localField: 'reqBuyerOrgId',
-									foreignField: '_id',
-									as: 'reqBuyerOrgData',
-								},
-							},
-							{
-								$unwind: { path: '$reqBuyerOrgData', preserveNullAndEmptyArrays: true },
-							},
-							{
-								$lookup: {
-									from: 'users',
-									localField: 'reqCreatedByUserId',
-									foreignField: '_id',
-									as: 'reqCreatedByUserData',
-								},
-							},
-							{
-								$unwind: { path: '$reqCreatedByUserData', preserveNullAndEmptyArrays: true },
-							},
+							...buyerAndCreatorStages(),
 						],
 						metaCounter: [{ $count: 'total' }],
 					},
@@ -370,64 +250,7 @@ export class ServiceRequestQueryService {
 		// Normalize fields and handle null values for old records
 		const normalizedResult = result[0];
 		if (normalizedResult.list) {
-			normalizedResult.list = normalizedResult.list.map((req: any) => {
-				// Ensure reqBudgetRange can be null (GraphQL field is now nullable)
-				// Old records may not have this field, so allow null
-				if (req.reqBudgetRange === undefined) {
-					req.reqBudgetRange = null; // Explicitly set to null for GraphQL
-				}
-				// Ensure reqUrgency can be null (GraphQL field is now nullable)
-				if (req.reqUrgency === undefined) {
-					req.reqUrgency = null; // Explicitly set to null for GraphQL
-				}
-				// Ensure numeric fields can be null (GraphQL fields are now nullable)
-				if (req.reqNewQuotesCount === undefined) {
-					req.reqNewQuotesCount = null; // Explicitly set to null for GraphQL
-				}
-				if (req.reqTotalLikes === undefined) {
-					req.reqTotalLikes = null; // Explicitly set to null for GraphQL
-				}
-				if (req.reqTotalViews === undefined) {
-					req.reqTotalViews = null; // Explicitly set to null for GraphQL
-				}
-				if (req.reqTotalQuotes === undefined) {
-					req.reqTotalQuotes = null; // Explicitly set to null for GraphQL
-				}
-				// Ensure array fields can be null (GraphQL fields are now nullable)
-				if (req.reqSkillsNeeded === undefined) {
-					req.reqSkillsNeeded = null; // Explicitly set to null for GraphQL
-				}
-				if (req.reqAttachments === undefined) {
-					req.reqAttachments = null; // Explicitly set to null for GraphQL
-				}
-				// Ensure core fields can be null (GraphQL fields are now nullable for old records)
-				if (req.reqTitle === undefined) {
-					req.reqTitle = null; // Explicitly set to null for GraphQL
-				}
-				if (req.reqDescription === undefined) {
-					req.reqDescription = null; // Explicitly set to null for GraphQL
-				}
-				if (req.reqCategory === undefined) {
-					req.reqCategory = null; // Explicitly set to null for GraphQL
-				}
-				if (req.reqBuyerOrgId === undefined) {
-					req.reqBuyerOrgId = null; // Explicitly set to null for GraphQL
-				}
-				if (req.reqStatus === undefined) {
-					req.reqStatus = null; // Explicitly set to null for GraphQL
-				}
-				if (req.reqDeadline === undefined) {
-					req.reqDeadline = null; // Explicitly set to null for GraphQL
-				}
-				if (req.reqCreatedByUserId === undefined) {
-					req.reqCreatedByUserId = null; // Explicitly set to null for GraphQL
-				}
-				// Normalize organization data if present
-				if (req.reqBuyerOrgData) {
-					req.reqBuyerOrgData = normalizeOrganizationData(req.reqBuyerOrgData);
-				}
-				return req;
-			});
+			normalizedResult.list = normalizedResult.list.map(normalizeServiceRequest);
 		}
 
 		return normalizedResult;

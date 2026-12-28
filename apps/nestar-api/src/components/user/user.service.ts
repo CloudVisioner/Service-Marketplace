@@ -17,6 +17,7 @@ import { siteUrl } from '../../demo/demo-data';
 import { shapeIntoMongoObjectId } from '../../libs/config';
 import { currentSandbox } from '../../demo/sandbox-context';
 import { hideDemoSuffix } from '../../demo/demo-suffix';
+import { firstOwnedOrganizationStages } from './user.helpers';
 
 @Injectable()
 export class UserService {
@@ -276,26 +277,7 @@ export class UserService {
 		const targetUser = await this.userModel
 			.aggregate([
 				{ $match: search },
-				{
-					$lookup: {
-						from: 'organizations',
-						let: { userId: '$_id' },
-						pipeline: [
-							{
-								$match: {
-									$expr: {
-										$eq: ['$orgOwnerUserId', '$$userId'],
-									},
-								},
-							},
-							{ $limit: 1 }, // Get first organization owned by user
-						],
-						as: 'userOrganization',
-					},
-				},
-				{
-					$unwind: { path: '$userOrganization', preserveNullAndEmptyArrays: true },
-				},
+				...firstOwnedOrganizationStages(),
 				{
 					$addFields: {
 						userTotalServiceRequests: serviceRequestCount || 0,
@@ -463,26 +445,7 @@ export class UserService {
 		const result = await this.userModel
 			.aggregate([
 				{ $match: { _id: userIdObj } },
-				{
-					$lookup: {
-						from: 'organizations',
-						let: { userId: '$_id' },
-						pipeline: [
-							{
-								$match: {
-									$expr: {
-										$eq: ['$orgOwnerUserId', '$$userId'],
-									},
-								},
-							},
-							{ $limit: 1 },
-						],
-						as: 'userOrganization',
-					},
-				},
-				{
-					$unwind: { path: '$userOrganization', preserveNullAndEmptyArrays: true },
-				},
+				...firstOwnedOrganizationStages(),
 				{
 					$addFields: {
 						userTotalServiceRequests: serviceRequestCount || 0,

@@ -205,3 +205,20 @@ export function normalizeOrganizationFields(org: any): any {
 
 	return org;
 }
+
+/** Adds the owner account to each company as orgOwnerData. Returns new objects on every call. */
+export function ownerLookupStages(): any[] {
+	return [
+		{
+			$lookup: {
+				from: 'users',
+				localField: 'orgOwnerUserId',
+				foreignField: '_id',
+				as: 'orgOwnerData',
+			},
+		},
+		{
+			$unwind: { path: '$orgOwnerData', preserveNullAndEmptyArrays: true },
+		},
+	];
+}

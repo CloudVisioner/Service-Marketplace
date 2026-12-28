@@ -13,7 +13,7 @@ import { LikeInput } from '../../libs/dto/like/like.input';
 import { LikeGroup } from '../../libs/enums/like.enum';
 import { OrganizationStatus, OrganizationType } from '../../libs/enums/organization.enum';
 import { UserRole } from '../../libs/enums/user.enum';
-import { getOrgType, stripMongoOperatorKeys, normalizeOrganizationFields, linkFirstOrganization } from './organization.helpers';
+import { getOrgType, stripMongoOperatorKeys, normalizeOrganizationFields, linkFirstOrganization, ownerLookupStages } from './organization.helpers';
 
 @Injectable()
 export class OrganizationService {
@@ -118,17 +118,7 @@ export class OrganizationService {
 		const result = await this.organizationModel
 			.aggregate([
 				{ $match: { _id: orgIdObj } },
-				{
-					$lookup: {
-						from: 'users',
-						localField: 'orgOwnerUserId',
-						foreignField: '_id',
-						as: 'orgOwnerData',
-					},
-				},
-				{
-					$unwind: { path: '$orgOwnerData', preserveNullAndEmptyArrays: true },
-				},
+				...ownerLookupStages(),
 			])
 			.exec();
 
@@ -188,17 +178,7 @@ export class OrganizationService {
 						list: [
 							{ $skip: (input.page - 1) * input.limit },
 							{ $limit: input.limit },
-							{
-								$lookup: {
-									from: 'users',
-									localField: 'orgOwnerUserId',
-									foreignField: '_id',
-									as: 'orgOwnerData',
-								},
-							},
-							{
-								$unwind: { path: '$orgOwnerData', preserveNullAndEmptyArrays: true },
-							},
+							...ownerLookupStages(),
 						],
 						metaCounter: [{ $count: 'total' }],
 					},
@@ -370,17 +350,7 @@ export class OrganizationService {
 		const result = await this.organizationModel
 			.aggregate([
 				{ $match: { _id: orgIdObj, orgStatus: OrganizationStatus.ACTIVE } },
-				{
-					$lookup: {
-						from: 'users',
-						localField: 'orgOwnerUserId',
-						foreignField: '_id',
-						as: 'orgOwnerData',
-					},
-				},
-				{
-					$unwind: { path: '$orgOwnerData', preserveNullAndEmptyArrays: true },
-				},
+				...ownerLookupStages(),
 			])
 			.exec();
 
