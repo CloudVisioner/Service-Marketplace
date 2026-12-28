@@ -1,5 +1,6 @@
 import { Field, InputType, Int, registerEnumType } from '@nestjs/graphql';
 import { IsNotEmpty, IsOptional, Min, Max, IsEmail, IsEnum, IsDateString, IsIn, MaxLength, MinLength } from 'class-validator';
+import { IsPersonName } from '../../names';
 import { UserRole, UserStatus } from '../../enums/user.enum';
 import { OrganizationStatus } from '../../enums/organization.enum';
 import { ServiceRequestStatus } from '../../enums/service-request.enum';
@@ -538,6 +539,7 @@ export class AdminLoginInput {
 @InputType()
 export class AdminSignupInput {
 	@IsNotEmpty()
+	@IsPersonName()
 	@Field(() => String)
 	userNick: string;
 

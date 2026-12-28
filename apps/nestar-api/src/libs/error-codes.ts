@@ -180,6 +180,8 @@ export const ERROR_MESSAGES: ReadonlyArray<readonly [string, string]> = [
 	["DISPLAY_NAME_USED", "Display name already exists. Please choose a different name."],
 	["EMAIL_USED_OTHER", "Email already registered. Please use a different email."],
 	["PHONE_USED", "Phone number already registered. Please use a different phone number."],
+	["NAME_LONE_LETTERS", "The name has unfinished Korean letters (such as ㄱ or ㅏ). Please type full syllables."],
+	["NAME_TOO_SHORT", "The name must have at least 2 letters or numbers."],
 	["DEMO_BLOCKED", "This is a demo account: login details cannot be changed and files cannot be uploaded."],
 	["DEMO_FULL", "The demo is very busy right now. Please try again in a little while."],
 	["DEMO_IP_LIMIT", "You have opened many demos today. Please try again tomorrow, or sign up for a free account."],

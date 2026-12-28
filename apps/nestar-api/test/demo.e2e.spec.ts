@@ -27,6 +27,7 @@ import {
 	extendSandbox,
 } from '../src/demo/sandbox';
 import { BatchService } from '../../nestar-batch/src/batch.service';
+import { MSG_NAME_LONE_LETTERS, MSG_NAME_TOO_SHORT } from '../src/libs/names';
 import { AuthService } from '../src/components/auth/auth.service';
 import { LLM_PROVIDER, LlmRequest } from '../src/components/ai-assistant/llm-provider';
 import { aiUserLimiter } from '../src/components/ai-assistant/ai-assistant.service';
@@ -258,13 +259,14 @@ describe('sandboxes cannot see or touch each other', () => {
 	});
 
 	it('marketplace, profiles and anonymous visitors', async () => {
-		const nameOf = async (v: Visitor) => (await conn.collection('organizations').findOne({ _id: oid(v.orgId) }))!.organizationName as string;
-		const [nameA, nameB] = [await nameOf(pa), await nameOf(pb)];
-		expect(await marketplace(pa.token)).toContain(nameA);
-		expect(await marketplace(pa.token)).not.toContain(nameB);
-		expect(await marketplace()).not.toContain(nameA);
+		// by id: both visitors see their own provider as "Haneul Digital Studio", without the code
+		const listed = async (token?: string): Promise<string[]> =>
+			(await ok(SORTED, { i: { sortBy: 'rating', page: 1, limit: 100 } }, token)).list.map((o: any) => o._id);
+		expect(await listed(pa.token)).toContain(pa.orgId);
+		expect(await listed(pa.token)).not.toContain(pb.orgId);
+		expect(await listed()).not.toContain(pa.orgId);
 		expect(await marketplace()).toContain('Dalbit Digital Studio');
-		expect((await ok(PROFILE, { id: pa.orgId }, pa.token)).organizationName).toBe(nameA);
+		expect((await ok(PROFILE, { id: pa.orgId }, pa.token)).organizationName).toBe('Haneul Digital Studio');
 		for (const token of [pb.token, undefined]) expect((await gql(PROFILE, { id: pa.orgId }, token)).errors).toBeDefined();
 	});
 
@@ -475,6 +477,40 @@ describe('limits', () => {
 		await ok(FILL, input, other.token);
 		const logs = await conn.collection('aiCallLogs').find({ demoSandboxId: v.sandboxId }).toArray();
 		expect(logs.length).toBeGreaterThan(0);
+	});
+});
+
+describe('the demo company code stays hidden', () => {
+	const BUYER_ORG = '{getBuyerOrganization{organizationName organizationIndustry organizationLocation organizationDescription}}';
+	const SAVE_BUYER = 'mutation($i:BuyerOrganizationInput!){createOrUpdateBuyerOrganization(input:$i){organizationName}}';
+	const PROVIDER_ORG = '{getProviderOrganization{_id organizationName}}';
+	const SAVE_PROVIDER = 'mutation($i:UpdateProviderOrganizationInput!){updateProviderOrgProf(input:$i){organizationName}}';
+	const stored = async (v: Visitor) => (await conn.collection('organizations').findOne({ _id: oid(v.orgId) }))!.organizationName;
+
+	it('is in the database, never in an answer, and survives saving the edit form', async () => {
+		await clearRegistry();
+		const buyer = await visit('BUYER');
+		const code = ` · ${buyer.sandboxId.slice(-6)}`;
+		expect(await stored(buyer)).toBe(`Maru Coffee Roasters${code}`);
+		const org = (await ok(BUYER_ORG, {}, buyer.token));
+		expect(org.organizationName).toBe('Maru Coffee Roasters');
+		expect((await marketplace(buyer.token)).join()).not.toContain(' · ');
+		expect((await notes(buyer)).join()).not.toContain(code);
+
+		// the form sends back the name it was shown (with stray spaces): no clash with the shared "Maru Coffee Roasters"
+		expect((await ok(SAVE_BUYER, { i: { ...org, organizationName: '  Maru   Coffee Roasters ' } }, buyer.token)).organizationName).toBe('Maru Coffee Roasters');
+		expect(await stored(buyer)).toBe(`Maru Coffee Roasters${code}`);
+		await ok(SAVE_BUYER, { i: { ...org, organizationName: '한빛 커피' } }, buyer.token);
+		expect(await stored(buyer)).toBe(`한빛 커피${code}`);
+		// one letter plus the hidden code is still one letter
+		expect(await error(SAVE_BUYER, { i: { ...org, organizationName: 'a' } }, buyer.token)).toBe(MSG_NAME_TOO_SHORT);
+		expect(await error(SAVE_BUYER, { i: { ...org, organizationName: 'ㄹㄴㅇㄹㄴㅇ' } }, buyer.token)).toBe(MSG_NAME_LONE_LETTERS);
+
+		const provider = await visit('PROVIDER');
+		const own = await ok(PROVIDER_ORG, {}, provider.token);
+		expect(own.organizationName).toBe('Haneul Digital Studio');
+		await ok(SAVE_PROVIDER, { i: { organizationId: own._id, organizationName: 'Haneul Digital Studio' } }, provider.token);
+		expect(await stored(provider)).toBe(`Haneul Digital Studio · ${provider.sandboxId.slice(-6)}`);
 	});
 });
 

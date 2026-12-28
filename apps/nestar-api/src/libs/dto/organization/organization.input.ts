@@ -1,5 +1,6 @@
 import { Field, InputType, Int } from '@nestjs/graphql';
 import { IsNotEmpty, IsOptional, MaxLength, Min, Max, IsString } from 'class-validator';
+import { IsCompanyName } from '../../names';
 import { OrganizationType, OrganizationStatus } from '../../enums/organization.enum';
 import { Category, SubCategory } from '../../enums/category.enum';
 
@@ -14,6 +15,7 @@ export class OrganizationInput {
 	orgStatus: OrganizationStatus;
 
 	@IsNotEmpty()
+	@IsCompanyName()
 	@Field(() => String)
 	organizationName: string;
 
@@ -83,6 +85,7 @@ export class OrganizationInput {
 export class BuyerOrganizationInput {
 	// REQUIRED FIELDS (Buyer-specific only)
 	@IsNotEmpty()
+	@IsCompanyName()
 	@Field(() => String)
 	organizationName: string;
 
@@ -241,6 +244,7 @@ export class ProviderSortInput {
 @InputType()
 export class ProviderOrganizationInput {
 	@IsNotEmpty()
+	@IsCompanyName()
 	@Field(() => String)
 	organizationName: string;
 
@@ -284,6 +288,7 @@ export class UpdateProviderOrganizationInput {
 	organizationId: string;
 
 	@IsOptional()
+	@IsCompanyName()
 	@Field(() => String, { nullable: true })
 	organizationName?: string;
 

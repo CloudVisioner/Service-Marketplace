@@ -24,6 +24,7 @@ export class SandboxInterceptor implements NestInterceptor {
 		const info = context.getArgByIndex(3) as any;
 		const field = info?.fieldName;
 		const sandboxId = ALWAYS_PUBLIC.has(field) ? null : await this.sandboxOf((context.getArgByIndex(2) as any)?.req);
+		if (sandboxId) (context.getArgByIndex(2) as any).req.demoSandboxId = sandboxId; // for demo-suffix.ts
 		// Only changes count, not page loads and background refreshes: an open tab must not keep itself alive.
 		if (sandboxId && info?.operation?.operation === 'mutation' && !NOT_AN_ACTION.has(field)) await extendSandbox(this.connection, sandboxId);
 		return new Observable((subscriber) => sandboxStore.run({ sandboxId }, () => next.handle().subscribe(subscriber)));

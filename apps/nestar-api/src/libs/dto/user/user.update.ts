@@ -1,5 +1,6 @@
 import { Field, InputType } from '@nestjs/graphql';
 import { IsNotEmpty, IsOptional, IsString, Length, IsEmail } from 'class-validator';
+import { IsPersonName } from '../../names';
 import { UserStatus, UserRole, UserAuthType } from '../../enums/user.enum';
 import { ObjectId } from 'mongoose';
 
@@ -32,6 +33,7 @@ export class UserUpdate {
 
 	@IsOptional()
 	@IsString()
+	@IsPersonName()
 	@Field(() => String, { nullable: true })
 	userNick?: string;
 

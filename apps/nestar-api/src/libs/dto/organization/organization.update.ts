@@ -1,5 +1,6 @@
 import { Field, InputType, Int } from '@nestjs/graphql';
 import { IsNotEmpty, IsOptional, Min } from 'class-validator';
+import { IsCompanyName } from '../../names';
 
 @InputType()
 export class OrganizationUpdate {
@@ -8,6 +9,7 @@ export class OrganizationUpdate {
 	orgId: string;
 
 	@IsOptional()
+	@IsCompanyName()
 	@Field(() => String, { nullable: true })
 	organizationName?: string;
 

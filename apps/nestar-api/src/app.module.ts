@@ -14,6 +14,7 @@ import { getGraphqlExposure } from './libs/security';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { DemoGuardInterceptor } from './demo/demo-guard.interceptor';
 import { SandboxInterceptor } from './demo/sandbox.interceptor';
+import { demoSuffixPlugin } from './demo/demo-suffix';
 import { AuthModule } from './components/auth/auth.module';
 
 @Module({
@@ -27,6 +28,7 @@ import { AuthModule } from './components/auth/auth.module';
 			...getGraphqlExposure(), // playground + introspection: off in production
 			uploads: false, // for receiving images, multipart/form-data is ON.
 			autoSchemaFile: true,
+			plugins: [demoSuffixPlugin], // a demo company's hidden code never reaches the visitor
 			csrfPrevention: false, // Required for multipart/form-data file uploads via graphql-upload
 			formatError: (error: T) => {
 				const graphQLFormattedError = {

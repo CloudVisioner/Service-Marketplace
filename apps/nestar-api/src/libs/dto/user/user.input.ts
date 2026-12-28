@@ -1,5 +1,6 @@
 import { Field, InputType, Int } from '@nestjs/graphql';
 import { IsIn, IsNotEmpty, IsOptional, IsString, Length, Min, IsEmail } from 'class-validator';
+import { IsPersonName } from '../../names';
 import { UserRole, UserStatus, UserAuthType } from '../../enums/user.enum';
 import { availableUserSorts } from '../../config';
 import { Direction } from '../../enums/common.enum';
@@ -13,9 +14,7 @@ export class SignupInput {
 
 	@IsNotEmpty()
 	@Length(3, 12)
-
-
-	
+	@IsPersonName()
 	@Field(() => String)
 	userNick: string;
 
@@ -43,6 +42,7 @@ export class UserInput {
 
 	@IsOptional()
 	@IsString()
+	@IsPersonName()
 	@Field(() => String, { nullable: true })
 	userNick?: string;
 
@@ -160,6 +160,7 @@ export class UpdateProviderProfileInput {
 
 	@IsOptional()
 	@IsString()
+	@IsPersonName()
 	@Field(() => String, { nullable: true })
 	providerDisplayName?: string; // Maps to userNick
 

@@ -14,7 +14,8 @@ export function createValidationPipe(): ValidationPipe {
 		},
 		exceptionFactory: (errors) => {
 			const messages = errors.map((error) => {
-				return Object.values(error.constraints || {}).join(', ');
+				// A bad name gets the name message alone, so the website can translate it.
+				return error.constraints?.realName ?? Object.values(error.constraints || {}).join(', ');
 			});
 			return new BadRequestException(messages.join('; ') || 'Validation failed');
 		},
