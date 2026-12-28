@@ -7,7 +7,7 @@ export const ARTICLES = [
 		title: 'How to write a job request that gets good quotes',
 		slug: 'how-to-write-a-job-request-that-gets-good-quotes',
 		tags: ['Hiring'],
-		cover: '/images/request.webp',
+		cover: '/images/articles/request.webp',
 		publishedAt: '2026-12-20T09:00:00Z',
 		shortDescription:
 			'Providers can only quote what they understand. Here is how to describe your job so the quotes you get are accurate, comparable and fast.',
@@ -64,7 +64,7 @@ export const ARTICLES = [
 		title: 'How to compare quotes: price is not everything',
 		slug: 'how-to-compare-quotes-price-is-not-everything',
 		tags: ['Pricing'],
-		cover: '/images/business.webp',
+		cover: '/images/articles/quotes.webp',
 		publishedAt: '2026-12-14T09:00:00Z',
 		shortDescription:
 			'The cheapest quote is rarely the cheapest job. A practical way to compare what you are really being offered, side by side.',
@@ -121,7 +121,7 @@ export const ARTICLES = [
 		title: 'What a fair price for a small business website looks like',
 		slug: 'what-a-fair-price-for-a-small-business-website-looks-like',
 		tags: ['Pricing'],
-		cover: '/images/design.webp',
+		cover: '/images/articles/website.webp',
 		publishedAt: '2026-12-08T09:00:00Z',
 		shortDescription:
 			'There is no single price for a website, but there are clear reasons prices differ. Learn what drives the cost so you can judge a quote calmly.',
@@ -185,7 +185,7 @@ export const ARTICLES = [
 		title: '7 questions to ask a provider before you hire',
 		slug: '7-questions-to-ask-a-provider-before-you-hire',
 		tags: ['Hiring'],
-		cover: '/images/helpme.webp',
+		cover: '/images/articles/questions.webp',
 		publishedAt: '2026-12-01T09:00:00Z',
 		shortDescription:
 			'A short conversation before you accept a quote can prevent most problems. Seven questions that show how a provider really works.',
@@ -234,7 +234,7 @@ export const ARTICLES = [
 		title: 'How our AI request assistant works (and its limits)',
 		slug: 'how-our-ai-request-assistant-works-and-its-limits',
 		tags: ['Using AI'],
-		cover: '/images/tech.webp',
+		cover: '/images/articles/assistant.webp',
 		publishedAt: '2026-11-24T09:00:00Z',
 		shortDescription:
 			'What the assistant on the Post a job page does, what it never does, how we checked it, and where it still makes mistakes.',
@@ -287,7 +287,7 @@ export const ARTICLES = [
 		title: 'How to work well with a remote provider',
 		slug: 'how-to-work-well-with-a-remote-provider',
 		tags: ['Working with providers'],
-		cover: '/images/markeingg.webp',
+		cover: '/images/articles/remote.webp',
 		publishedAt: '2026-11-17T09:00:00Z',
 		shortDescription:
 			'Most of your providers will be in another city or country. These habits keep a remote job clear, on time and friendly.',

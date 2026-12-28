@@ -1,7 +1,7 @@
 /**
  * The demo marketplace. All of it is invented.
  *
- * Shared (resetDemoData): 12 providers and 4 buyer companies with past jobs and reviews. Visitors only read them.
+ * Shared (resetDemoData): 12 providers (plus 12 without history, market-data.ts) and 4 buyer companies with past jobs and reviews. Visitors only read them.
  * One sandbox (buildSandbox): a new buyer or provider account for one visitor, with requests, quotes and orders
  * in every status, and the shared companies as the other side.
  */
@@ -9,6 +9,7 @@ import { createHash, randomBytes } from 'crypto';
 import * as bcrypt from 'bcryptjs';
 import type { Connection, Model, Schema } from 'mongoose';
 import { Types } from 'mongoose';
+import { MARKET_PROVIDERS } from './market-data';
 import UserSchema from '../schemas/User.model';
 import OrganizationSchema from '../schemas/Organization.model';
 import ServiceRequestSchema from '../schemas/ServiceRequest.model';
@@ -161,6 +162,11 @@ const buyerOrg = (x: Buyer, logo: string, site: string) => ({
 	organizationWebsiteUrl: website(logo),
 	organizationImage: `${site}/demo/logos/${logo}.svg`,
 });
+const marketOrg = (p: (typeof MARKET_PROVIDERS)[number], site: string) => ({
+	...providerOrg({ ...p, work: [] }, site),
+	orgResponseTimeAvg: p.replyHours,
+	orgPortfolio: p.photos.map((title, i) => ({ title, image: `${site}/demo/market/${p.key}-${i + 1}.webp` })),
+});
 /** Portraits of models (public/demo/CREDITS.md). */
 const face = (key: string, site: string) => `${site}/demo/people/${key}.webp`;
 
@@ -255,6 +261,8 @@ export async function resetDemoData(conn: Connection, site: string): Promise<Rec
 	const b = builder('');
 	for (const p of PROVIDERS) b.account(sharedIds(p.key), `showcase-${p.key}`, 'PROVIDER', password, providerOrg(p, site), face(p.key, site));
 	for (const x of BUYERS) b.account(sharedIds(x.key), `showcase-${x.key}`, 'BUYER', password, buyerOrg(x, x.key, site), face(x.key, site));
+	// No past jobs for these: they must not get reviews or ratings.
+	for (const p of MARKET_PROVIDERS) b.account(sharedIds(p.key), `showcase-${p.key}`, 'PROVIDER', password, marketOrg(p, site), `${site}/demo/logos/${p.key}.svg`);
 	const buyers = ['riverside', 'oakline', 'mapo'].map((key): [string, Ids] => [key, sharedIds(key)]);
 	PROVIDERS.forEach((p, i) => b.history(p, sharedIds(p.key), i, buyers));
 	await save(conn, b.docs, {});
