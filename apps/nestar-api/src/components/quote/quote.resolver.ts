@@ -1,6 +1,8 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { QuoteService } from './quote.service';
+import { QuoteQueryService } from './quote-query.service';
+import { QuoteDecisionService } from './quote-decision.service';
 import { Quote } from '../../libs/dto/quote/quote';
 import { QuoteInput } from '../../libs/dto/quote/quote.input';
 import { QuoteUpdate } from '../../libs/dto/quote/quote.update';
@@ -17,6 +19,8 @@ import { shapeIntoMongoObjectId } from '../../libs/config';
 export class QuoteResolver {
 	constructor(
 		private readonly quoteService: QuoteService,
+		private readonly quoteQueryService: QuoteQueryService,
+		private readonly quoteDecisionService: QuoteDecisionService,
 	) {}
 
 	@Roles(UserRole.PROVIDER)
@@ -39,7 +43,7 @@ export class QuoteResolver {
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<AcceptQuoteResponse> {
 		const quoteIdObj = shapeIntoMongoObjectId(quoteId);
-		const result = await this.quoteService.acceptQuote(quoteIdObj, userId);
+		const result = await this.quoteDecisionService.acceptQuote(quoteIdObj, userId);
 		return {
 			quote: result.quote,
 			serviceRequest: result.serviceRequest,
@@ -55,7 +59,7 @@ export class QuoteResolver {
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Quote> {
 		const quoteIdObj = shapeIntoMongoObjectId(quoteId);
-		return await this.quoteService.rejectQuote(quoteIdObj, userId);
+		return await this.quoteDecisionService.rejectQuote(quoteIdObj, userId);
 	}
 
 	@UseGuards(AuthGuard)
@@ -65,7 +69,7 @@ export class QuoteResolver {
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Quote[]> {
 		const requestIdObj = shapeIntoMongoObjectId(requestId);
-		return await this.quoteService.getQuotesByRequest(requestIdObj, userId);
+		return await this.quoteQueryService.getQuotesByRequest(requestIdObj, userId);
 	}
 
 	@UseGuards(AuthGuard)
@@ -76,7 +80,7 @@ export class QuoteResolver {
 		@AuthUser('userRole') userRole: string,
 	): Promise<Quote[]> {
 		const orgIdObj = shapeIntoMongoObjectId(orgId);
-		return await this.quoteService.getQuotesByOrganization(orgIdObj, userId, userRole);
+		return await this.quoteQueryService.getQuotesByOrganization(orgIdObj, userId, userRole);
 	}
 
 	@Roles(UserRole.PROVIDER)
@@ -109,7 +113,7 @@ export class QuoteResolver {
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Quote[]> {
 		const requestIdObj = shapeIntoMongoObjectId(requestId);
-		return await this.quoteService.getProvidersQuote(requestIdObj, userId);
+		return await this.quoteQueryService.getProvidersQuote(requestIdObj, userId);
 	}
 
 }

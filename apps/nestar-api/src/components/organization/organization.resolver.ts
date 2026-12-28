@@ -2,6 +2,9 @@ import { WithoutGuard } from '../auth/guards/without.guard';
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { UseGuards, BadRequestException } from '@nestjs/common';
 import { OrganizationService } from './organization.service';
+import { ProviderOrganizationService } from './provider-organization.service';
+import { BuyerOrganizationService } from './buyer-organization.service';
+import { OrganizationMarketService } from './organization-market.service';
 import { Organization, Organizations } from '../../libs/dto/organization/organization';
 import { BuyerOrganizationInput, OrganizationInput, OrganizationInquiry, ProviderCategoryInput, ProviderOrganizationInput, ProviderSortInput, UpdateProviderOrganizationInput, RateOrganizationInput } from '../../libs/dto/organization/organization.input';
 import { OrganizationUpdate } from '../../libs/dto/organization/organization.update';
@@ -17,6 +20,9 @@ import { shapeIntoMongoObjectId } from '../../libs/config';
 export class OrganizationResolver {
 	constructor(
 		private readonly organizationService: OrganizationService,
+		private readonly providerOrganizationService: ProviderOrganizationService,
+		private readonly buyerOrganizationService: BuyerOrganizationService,
+		private readonly organizationMarketService: OrganizationMarketService,
 	) {}
 
 	@Roles(UserRole.PROVIDER, UserRole.BUYER)
@@ -90,7 +96,7 @@ export class OrganizationResolver {
 	// 1. Get Providers By Category (Public - No Auth Required)
 	@Query(() => Organizations)
 	public async getProvidersByCategory(@Args('input') input: ProviderCategoryInput): Promise<Organizations> {
-		return await this.organizationService.getProvidersByCategory(input);
+		return await this.organizationMarketService.getProvidersByCategory(input);
 	}
 
 	// 2. Get Provider Detail (Public - No Auth Required, but shows contact info if logged in)
@@ -101,13 +107,13 @@ export class OrganizationResolver {
 		@AuthUser('_id') userId?: ObjectId | null,
 	): Promise<Organization> {
 		const orgIdObj = shapeIntoMongoObjectId(orgId, 'orgId');
-		return await this.organizationService.getProviderDetail(orgIdObj, userId);
+		return await this.organizationMarketService.getProviderDetail(orgIdObj, userId);
 	}
 
 	// 3. Get Providers Sorted (Public - No Auth Required)
 	@Query(() => Organizations)
 	public async getProvidersSorted(@Args('input') input: ProviderSortInput): Promise<Organizations> {
-		return await this.organizationService.getProvidersSorted(input);
+		return await this.organizationMarketService.getProvidersSorted(input);
 	}
 
 	// =========================================================================
@@ -127,7 +133,7 @@ export class OrganizationResolver {
 			throw new BadRequestException('User ID not found in authentication token. Please login again.');
 		}
 
-		return await this.organizationService.createOrUpdateBuyerOrganization(userId, input);
+		return await this.buyerOrganizationService.createOrUpdateBuyerOrganization(userId, input);
 	}
 
 	// 5. Get Buyer Organization (no orgId needed — uses auth context)
@@ -137,7 +143,7 @@ export class OrganizationResolver {
 	public async getBuyerOrganization(
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Organization | null> {
-		return await this.organizationService.getBuyerOrganization(userId);
+		return await this.buyerOrganizationService.getBuyerOrganization(userId);
 	}
 
 	// =========================================================================
@@ -154,7 +160,7 @@ export class OrganizationResolver {
 	public async getProviderOrganization(
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Organization | null> {
-		return await this.organizationService.getProviderOrganization(userId);
+		return await this.providerOrganizationService.getProviderOrganization(userId);
 	}
 
 	/**
@@ -168,7 +174,7 @@ export class OrganizationResolver {
 		@Args('input') input: ProviderOrganizationInput,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Organization> {
-		return await this.organizationService.createProviderOrgProf(userId, input);
+		return await this.providerOrganizationService.createProviderOrgProf(userId, input);
 	}
 
 	/**
@@ -182,7 +188,7 @@ export class OrganizationResolver {
 		@Args('input') input: UpdateProviderOrganizationInput,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Organization> {
-		return await this.organizationService.updateProviderOrgProf(userId, input);
+		return await this.providerOrganizationService.updateProviderOrgProf(userId, input);
 	}
 
 	/**
@@ -195,6 +201,6 @@ export class OrganizationResolver {
 		@Args('input') input: RateOrganizationInput,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<Organization> {
-		return await this.organizationService.rateOrganization(userId, input.orgId, input.rating, input.comment);
+		return await this.organizationMarketService.rateOrganization(userId, input.orgId, input.rating, input.comment);
 	}
 }

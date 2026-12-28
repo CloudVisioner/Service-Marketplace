@@ -7,7 +7,8 @@ import { ArticleService } from './article/article.service';
 import { AuditService } from './audit/audit.service';
 import { CustomerSupportService } from './customer-support/customer-support.service';
 import { ServiceRequestService } from '../service-request/service-request.service';
-import { QuoteService } from '../quote/quote.service';
+import { ServiceRequestQueryService } from '../service-request/service-request-query.service';
+import { QuoteQueryService } from '../quote/quote-query.service';
 import { OrderService } from '../order/order.service';
 import { AuthService } from '../auth/auth.service';
 import { AuthGuard } from '../auth/guards/auth.guard';
@@ -30,7 +31,8 @@ export class AdminResolver {
 		private readonly auditService: AuditService,
 		private readonly customerSupportService: CustomerSupportService,
 		private readonly serviceRequestService: ServiceRequestService,
-		private readonly quoteService: QuoteService,
+		private readonly serviceRequestQueryService: ServiceRequestQueryService,
+		private readonly quoteQueryService: QuoteQueryService,
 		private readonly orderService: OrderService,
 		private readonly authService: AuthService,
 	) {}
@@ -188,7 +190,7 @@ export class AdminResolver {
 				text: input.search?.reqTitle,
 			},
 		};
-		return await this.serviceRequestService.getAllServiceRequests(adminId, serviceRequestInquiry, createdRange(input.search));
+		return await this.serviceRequestQueryService.getAllServiceRequests(adminId, serviceRequestInquiry, createdRange(input.search));
 	}
 
 	@UseGuards(AuthGuard, AdminGuard)
@@ -209,13 +211,13 @@ export class AdminResolver {
 	@UseGuards(AuthGuard, AdminGuard)
 	@Query(() => GetAllQuotesResponse)
 	public async getAllQuotes(@Args('input') input: GetAllQuotesInput): Promise<GetAllQuotesResponse> {
-		return await this.quoteService.getAllQuotesForAdmin(input);
+		return await this.quoteQueryService.getAllQuotesForAdmin(input);
 	}
 
 	@UseGuards(AuthGuard, AdminGuard)
 	@Query(() => Quote)
 	public async getQuoteById(@Args('quoteId') quoteId: string): Promise<Quote> {
-		return await this.quoteService.getQuoteByIdForAdmin(quoteId);
+		return await this.quoteQueryService.getQuoteByIdForAdmin(quoteId);
 	}
 
 	// ============================================================================

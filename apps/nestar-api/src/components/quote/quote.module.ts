@@ -5,6 +5,8 @@ import ServiceRequestSchema from '../../schemas/ServiceRequest.model';
 import OrganizationSchema from '../../schemas/Organization.model';
 import UserSchema from '../../schemas/User.model';
 import OrderSchema from '../../schemas/Order.model';
+import { QuoteDecisionService } from './quote-decision.service';
+import { QuoteQueryService } from './quote-query.service';
 import { QuoteService } from './quote.service';
 import { QuoteResolver } from './quote.resolver';
 import { AuthModule } from '../auth/auth.module';
@@ -39,7 +41,7 @@ import { NotificationModule } from '../notification/notification.module';
 		OrganizationModule,
 		NotificationModule,
 	],
-	providers: [QuoteResolver, QuoteService],
-	exports: [QuoteService],
+	providers: [QuoteResolver, QuoteService, QuoteDecisionService, QuoteQueryService],
+	exports: [QuoteService, QuoteQueryService],
 })
 export class QuoteModule {}

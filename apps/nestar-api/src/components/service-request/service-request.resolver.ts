@@ -1,6 +1,8 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { ServiceRequestService } from './service-request.service';
+import { ServiceRequestQueryService } from './service-request-query.service';
+import { BuyerServiceRequestService } from './buyer-service-request.service';
 import { BuyerDashboardStats, BuyerServiceRequests, ServiceRequest, ServiceRequests } from '../../libs/dto/service-request/service-request';
 import { BuyerServiceRequestFilterInput, ServiceRequestInput, ServiceRequestInquiry } from '../../libs/dto/service-request/service-request.input';
 import { ServiceRequestUpdate } from '../../libs/dto/service-request/service-request.update';
@@ -17,6 +19,8 @@ import { shapeIntoMongoObjectId } from '../../libs/config';
 export class ServiceRequestResolver {
 	constructor(
 		private readonly serviceRequestService: ServiceRequestService,
+		private readonly serviceRequestQueryService: ServiceRequestQueryService,
+		private readonly buyerServiceRequestService: BuyerServiceRequestService,
 	) {}
 
 	// =========================================================================
@@ -55,7 +59,7 @@ export class ServiceRequestResolver {
 		@Args('input') input: ServiceRequestInquiry,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<ServiceRequests> {
-		return await this.serviceRequestService.getMyServiceRequests(userId, input);
+		return await this.serviceRequestQueryService.getMyServiceRequests(userId, input);
 	}
 
 	@UseGuards(AuthGuard)
@@ -65,7 +69,7 @@ export class ServiceRequestResolver {
 		@AuthUser('_id') userId: ObjectId | null,
 	): Promise<ServiceRequest> {
 		const requestIdObj = shapeIntoMongoObjectId(requestId);
-		return await this.serviceRequestService.getServiceRequest(userId, requestIdObj);
+		return await this.serviceRequestQueryService.getServiceRequest(userId, requestIdObj);
 	}
 
 	@UseGuards(AuthGuard)
@@ -74,7 +78,7 @@ export class ServiceRequestResolver {
 		@Args('input') input: ServiceRequestInquiry,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<ServiceRequests> {
-		return await this.serviceRequestService.getAllServiceRequests(userId, input);
+		return await this.serviceRequestQueryService.getAllServiceRequests(userId, input);
 	}
 
 	@Roles(UserRole.BUYER, UserRole.ADMIN)
@@ -105,7 +109,7 @@ export class ServiceRequestResolver {
 		@Args('input', { nullable: true }) input: BuyerServiceRequestFilterInput,
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<BuyerServiceRequests> {
-		return await this.serviceRequestService.getBuyerServiceRequests(userId, input || {});
+		return await this.buyerServiceRequestService.getBuyerServiceRequests(userId, input || {});
 	}
 
 	/**
@@ -118,6 +122,6 @@ export class ServiceRequestResolver {
 	public async getBuyerDashboardStats(
 		@AuthUser('_id') userId: ObjectId,
 	): Promise<BuyerDashboardStats> {
-		return await this.serviceRequestService.getBuyerDashboardStats(userId);
+		return await this.buyerServiceRequestService.getBuyerDashboardStats(userId);
 	}
 }
