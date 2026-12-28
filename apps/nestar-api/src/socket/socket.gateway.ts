@@ -7,7 +7,7 @@ import {
 	WebSocketServer
 } from '@nestjs/websockets';
 import { Server } from 'ws';
-import * as WebSocket from 'ws';
+import WebSocket = require('ws');
 import { AuthService } from '../components/auth/auth.service';
 import { isWsOriginAllowed } from '../libs/security';
 import { User } from '../libs/dto/user/user';

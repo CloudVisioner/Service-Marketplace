@@ -1,5 +1,7 @@
 {
   "compilerOptions": {
+    "types": ["node", "jest"],
+    "strict": false,
     "module": "commonjs",
     "declaration": true,
     "removeComments": true,

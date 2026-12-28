@@ -6,9 +6,9 @@
  */
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
-import * as request from 'supertest';
+import request = require('supertest');
 import { WsAdapter } from '@nestjs/platform-ws';
-import * as WebSocket from 'ws';
+import WebSocket = require('ws');
 
 const FRONTEND = 'https://app.example.test';
 const savedEnv = { ...process.env };

@@ -5,7 +5,7 @@
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import { WsAdapter } from '@nestjs/platform-ws';
-import * as request from 'supertest';
+import request = require('supertest');
 import * as mongoose from 'mongoose';
 import { AppModule } from '../src/app.module';
 import { createValidationPipe } from '../src/validation-pipe';
