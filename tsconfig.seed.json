@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "outDir": "./dist/seed", "rootDir": ".", "declaration": false, "incremental": false },
-  "include": ["scripts/seed-showcase.ts", "scripts/create-admin.ts", "scripts/seed-articles.ts"]
+  "include": ["scripts/seed-showcase.ts", "scripts/create-admin.ts", "scripts/seed-articles.ts", "scripts/set-article-covers.ts"]
 }

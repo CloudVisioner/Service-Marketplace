@@ -18,6 +18,7 @@
 		"create-admin": "ts-node -T scripts/create-admin.ts",
 		"seed:showcase": "ts-node -T scripts/seed-showcase.ts",
 		"seed:articles": "ts-node -T scripts/seed-articles.ts",
+		"seed:covers": "ts-node -T scripts/set-article-covers.ts",
 		"seed:demo": "ts-node -T scripts/seed-demo.ts",
 		"start:prod:batch": "node dist/apps/nestar-batch/main",
 		"lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
