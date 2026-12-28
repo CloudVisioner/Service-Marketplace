@@ -1,3 +1,4 @@
+/** Admin actions: users, companies, hiding content, reviews and dashboard numbers. Changes are written to the audit log. */
 import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, ObjectId } from 'mongoose';
@@ -113,6 +114,7 @@ export class AdminService {
 		} as User;
 	}
 
+	/** Suspends an account. Admins cannot suspend themselves and one active admin always remains. */
 	public async suspendUser(userId: string, adminId: ObjectId): Promise<User> {
 		const userIdObj = shapeIntoMongoObjectId(userId);
 		if (String(userIdObj) === String(adminId)) throw new BadRequestException('You cannot suspend your own account.');
@@ -281,9 +283,7 @@ export class AdminService {
 		return result[0];
 	}
 
-	/**
-	 * Suspend organization
-	 */
+	/** Suspends a company. */
 	public async suspendOrganization(organizationId: string, adminId: ObjectId): Promise<AdminOrganization> {
 		const orgIdObj = shapeIntoMongoObjectId(organizationId);
 		const org = await this.organizationModel.findById(orgIdObj).exec();
@@ -334,6 +334,7 @@ export class AdminService {
 	// HIDE AND UNHIDE (nothing is deleted)
 	// ============================================================================
 
+	/** Hides or shows a request, quote or review without deleting it. */
 	public async setContentHidden(type: HideableContent, id: string, hidden: boolean, adminId: ObjectId): Promise<boolean> {
 		const _id = shapeIntoMongoObjectId(id);
 		const model: Model<any> = { REQUEST: this.serviceRequestModel, QUOTE: this.quoteModel, REVIEW: this.ratingModel }[type];

@@ -1,3 +1,4 @@
+/** Quotes from the provider side: send, edit and withdraw. */
 import { isOrgBlocked } from '../../libs/account-status';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
@@ -24,6 +25,10 @@ export class QuoteService {
 		private notificationService: NotificationService,
 	) {}
 
+	/**
+	 * A provider sends a quote for an OPEN request, one live quote per company per request.
+	 * The buyer is notified.
+	 */
 	public async createQuote(orgId: ObjectId, userId: ObjectId, input: QuoteInput): Promise<Quote> {
 		try {
 			// Rule: Only PROVIDER users can create quotes
@@ -134,6 +139,7 @@ export class QuoteService {
 		return quote;
 	}
 
+	/** The provider edits their own quote while it is still PENDING and not expired. */
 	public async updateQuote(quoteId: ObjectId, userId: ObjectId, input: any): Promise<Quote> {
 		const quoteIdObj = shapeIntoMongoObjectId(quoteId);
 
@@ -182,6 +188,7 @@ export class QuoteService {
 		return result;
 	}
 
+	/** The provider withdraws their own PENDING quote. Messages about it are removed and the buyer is told. */
 	public async deleteQuote(quoteId: ObjectId, userId: ObjectId): Promise<Quote> {
 		const quoteIdObj = shapeIntoMongoObjectId(quoteId);
 

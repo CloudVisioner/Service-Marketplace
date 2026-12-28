@@ -1,3 +1,4 @@
+/** Passwords and login tokens: hashing, signing, checking, and the admin login. */
 import { MSG_DEMO_ENDED, isSandboxLive } from '../../demo/sandbox';
 import { ADMIN_ROLES, MSG_SUSPENDED, isAccountSuspended } from '../../libs/account-status';
 import { Message } from '../../libs/enums/common.enum';
@@ -28,6 +29,7 @@ export class AuthService {
         return await bcrypt.compare(password, hashedPassword);
     }
 
+    /** Signs the login token. It carries who the user is, never the password. */
     public async createUserToken(user: User): Promise<string> {
         const userObj = user['_doc'] ? user['_doc'] : user;
         const payload: T = {
@@ -44,6 +46,10 @@ export class AuthService {
         return await this.jwtService.signAsync(payload);
     }
 
+    /**
+     * Accepts a token only if it is valid, its demo sandbox is still running, the user still exists
+     * and the account is not suspended. Looks the user up by ID only.
+     */
     public async verifyUserToken(token: string): Promise<User> {
         const tokenUser = await this.jwtService.verifyAsync(token);
         const userId = shapeIntoMongoObjectId(tokenUser._id);
@@ -60,6 +66,7 @@ export class AuthService {
         return dbUser.toObject();
     }
 
+    /** Email and password login for admin roles only. */
     public async adminLogin(userEmail: string, password: string): Promise<User> {
         const user = await this.userModel.findOne({ userEmail }).select('+userPassword').exec();
 
@@ -83,6 +90,7 @@ export class AuthService {
         return user.toObject();
     }
 
+    /** Creates the first SUPER_ADMIN. Disabled in production and once a super admin exists. */
     public async adminSignup(userNick: string, userEmail: string, password: string): Promise<User> {
         if (isProduction()) {
             throw new UnauthorizedException('Admin sign-up is disabled.');

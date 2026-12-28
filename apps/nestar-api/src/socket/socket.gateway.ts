@@ -1,3 +1,4 @@
+/** WebSocket server. A connection receives nothing until it sends a valid login token. */
 import { Logger } from '@nestjs/common';
 import {
 	OnGatewayInit,

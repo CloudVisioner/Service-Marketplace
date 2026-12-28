@@ -1,3 +1,4 @@
+/** Companies: create, read, list, update and like. */
 import { BadRequestException, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, ObjectId } from 'mongoose';
@@ -22,7 +23,7 @@ export class OrganizationService {
 		private likeService: LikeService,
 	) {}
 
-	/** The user's main company (header, avatar, profile). Set once, by every way of creating a company. */
+	/** Creates a company whose type must match the user's role. */
 	public async createOrganization(userId: ObjectId, input: OrganizationInput): Promise<Organization> {
 		// Ensure userId is properly converted to ObjectId
 		const userIdObj = shapeIntoMongoObjectId(userId);

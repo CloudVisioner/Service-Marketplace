@@ -1,3 +1,4 @@
+/** GraphQL entry points of the admin panel, plus admin login and the public support form. */
 import { Args, Context, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { limitedLogin, limitedSupport } from '../../libs/security';
 import { UseGuards } from '@nestjs/common';

@@ -1,3 +1,4 @@
+/** Guard for public pages: reads the user if a token is sent, never refuses the request. */
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { AuthService } from '../auth.service';
 

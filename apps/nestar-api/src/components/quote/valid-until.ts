@@ -1,3 +1,4 @@
+/** Checks the 'valid until' date a provider puts on a quote. */
 import { BadRequestException } from '@nestjs/common';
 
 export const MAX_QUOTE_VALID_DAYS = 90;

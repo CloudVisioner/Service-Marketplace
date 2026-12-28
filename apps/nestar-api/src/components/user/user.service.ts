@@ -1,3 +1,4 @@
+/** Accounts: sign-up, login, the demo accounts and profile changes. */
 import { MSG_SUSPENDED, isAccountSuspended } from '../../libs/account-status';
 import { BadRequestException, Injectable, InternalServerErrorException, UnauthorizedException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
@@ -27,6 +28,10 @@ export class UserService {
 		private authService: AuthService,
 	) {}
 
+	/**
+	 * Creates a BUYER or PROVIDER account and logs it in. A visitor can never choose an admin role.
+	 * Duplicate email or nick is refused; the password is stored only as a hash.
+	 */
 	public async signup(input: SignupInput): Promise<SignupResponse> {
 		// Map SignupInput to UserInput format
 		// Default role to BUYER if not provided
@@ -118,6 +123,10 @@ export class UserService {
 		}
 	}
 
+	/**
+	 * Checks nick and password, then returns the user with a new token.
+	 * Suspension is told only after a correct password, so a stranger learns nothing.
+	 */
 	public async login(input: LoginInput): Promise<User> {
 		const { userNick, userPassword } = input;
 		
@@ -305,10 +314,7 @@ export class UserService {
 		return result;
 	}
 
-	/**
-	 * Changes user password after verifying current password.
-	 * Security: Verifies current password before allowing change.
-	 */
+	/** Sets a new password, but only after the current one is confirmed. */
 	public async changeMyPassword(userId: ObjectId, input: ChangePasswordInput): Promise<void> {
 		const { currentPassword, newPassword } = input;
 
@@ -340,10 +346,7 @@ export class UserService {
 			.exec();
 	}
 
-	/**
-	 * Update provider user profile.
-	 * Only allows updating provider-specific user fields.
-	 */
+	/** A provider edits their own profile fields. */
 	public async updateProviderProfile(userId: ObjectId, input: UpdateProviderProfileInput): Promise<User> {
 		const userIdObj = shapeIntoMongoObjectId(userId);
 

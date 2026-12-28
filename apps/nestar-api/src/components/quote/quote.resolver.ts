@@ -1,3 +1,4 @@
+/** GraphQL entry points for quotes, with the role checks. */
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { QuoteService } from './quote.service';

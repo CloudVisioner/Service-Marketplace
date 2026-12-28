@@ -1,3 +1,4 @@
+/** Upload checks: size limit and real file content (jpg, png or webp), not just the file name. */
 import { BadRequestException } from '@nestjs/common';
 import { Readable } from 'stream';
 import { Message } from '../enums/common.enum';

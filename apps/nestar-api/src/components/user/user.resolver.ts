@@ -1,3 +1,4 @@
+/** GraphQL entry points for accounts and image uploads. Sign-up and login are rate limited here. */
 import { ADMIN_ROLES } from '../../libs/account-status';
 import { Mutation, Resolver, Query, Args, Context } from '@nestjs/graphql';
 import { clientIp, limitedLogin, limitedSignup } from '../../libs/security';
@@ -106,6 +107,7 @@ export class UserResolver {
 		return await this.userService.getUser(authUserId, targetId);
 	}
 
+	/** Uploads one picture. The file is checked for size and real image type before it leaves the server. */
 	@UseGuards(AuthGuard)
 	@Mutation((returns) => String)
 	public async imageUploader(
@@ -122,6 +124,7 @@ export class UserResolver {
 		return uploaded.url;
 	}
 
+	/** Uploads several pictures. If one fails, the ones already uploaded in this request are removed. */
 	@UseGuards(AuthGuard)
 	@Mutation((returns) => [String])
 	public async imagesUploader(

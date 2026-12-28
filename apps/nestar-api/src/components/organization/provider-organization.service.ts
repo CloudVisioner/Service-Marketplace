@@ -1,3 +1,4 @@
+/** The provider's company profile. */
 import { BadRequestException, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, ObjectId } from 'mongoose';
@@ -69,10 +70,7 @@ export class ProviderOrganizationService {
 	// PROVIDER-SPECIFIC ORGANIZATION PROFILE APIs
 	// =========================================================================
 
-	/**
-	 * Create provider organization profile.
-	 * Auto-sets orgType=SERVICE_PROVIDER and orgStatus=ACTIVE.
-	 */
+	/** Creates the provider's company profile. One per provider; it is ACTIVE with type SERVICE_PROVIDER. */
 	public async createProviderOrgProf(userId: ObjectId, input: ProviderOrganizationInput): Promise<Organization> {
 		const userIdObj = shapeIntoMongoObjectId(userId);
 
@@ -200,10 +198,7 @@ export class ProviderOrganizationService {
 		}
 	}
 
-	/**
-	 * Update provider organization profile.
-	 * Only allows updating specific provider fields.
-	 */
+	/** A provider updates their own company profile. */
 	public async updateProviderOrgProf(userId: ObjectId, input: UpdateProviderOrganizationInput): Promise<Organization> {
 		const userIdObj = shapeIntoMongoObjectId(userId);
 		const orgIdObj = shapeIntoMongoObjectId(input.organizationId);

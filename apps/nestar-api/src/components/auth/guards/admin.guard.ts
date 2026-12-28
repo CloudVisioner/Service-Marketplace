@@ -1,3 +1,4 @@
+/** Guard: only admin roles (ADMIN, SUPER_ADMIN, CONTENT_ADMIN) may pass; @Roles can narrow it further. */
 import { CanActivate, ExecutionContext, Injectable, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AuthService } from '../auth.service';

@@ -1,3 +1,4 @@
+/** Reading quotes. Each user gets only the quotes they are allowed to see. */
 import { containsText } from '../../libs/search';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';

@@ -1,3 +1,4 @@
+/** Small helpers shared by the organization services. */
 import { Model } from 'mongoose';
 import { Organization } from '../../libs/dto/organization/organization';
 import { OrganizationType } from '../../libs/enums/organization.enum';
@@ -5,6 +6,7 @@ import { currentSandbox } from '../../demo/sandbox-context';
 
 export const isSharedForSandbox = (org: any) => !!currentSandbox() && !!org.isDemo && !org.demoSandboxId;
 
+/** The user's main company (header, avatar, profile). Set once, by every way of creating a company. */
 export async function linkFirstOrganization(userModel: Model<any>, userId: any, orgId: any): Promise<void> {
 	await userModel.updateOne({ _id: userId, userOrganizationId: null }, { userOrganizationId: orgId }).exec();
 }

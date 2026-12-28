@@ -1,3 +1,4 @@
+/** When the scheduled jobs run: quotes hourly, sandboxes every 10 minutes, demo reset at 04:00. */
 import { Controller, Logger } from '@nestjs/common';
 import { Cron, CronExpression, Timeout } from '@nestjs/schedule';
 import { BatchService } from './batch.service';

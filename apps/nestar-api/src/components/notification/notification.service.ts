@@ -1,3 +1,4 @@
+/** Saves notifications, pushes them over the WebSocket and lets users read or delete their own. */
 import { BadRequestException, Injectable, InternalServerErrorException, Inject, forwardRef } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, ObjectId } from 'mongoose';
@@ -32,6 +33,7 @@ export class NotificationService {
 		await this.notificationModel.deleteMany({ relatedQuoteId: quoteId }).exec();
 	}
 
+	/** Saves a notification and pushes it to the receiver if they are connected. */
 	public async createNotification(input: NotificationInput): Promise<Notification> {
 		try {
 			const notificationData = {

@@ -1,3 +1,4 @@
+/** GraphQL entry points for job requests, with the role checks. */
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { ServiceRequestService } from './service-request.service';

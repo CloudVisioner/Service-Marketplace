@@ -1,3 +1,4 @@
+/** Guard: the logged-in user must have one of the roles named with @Roles (buyer, provider, admin). */
 import { BadRequestException, CanActivate, ExecutionContext, Injectable, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AuthService } from '../auth.service';

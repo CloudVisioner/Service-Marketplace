@@ -1,3 +1,4 @@
+/** AI request assistant: turns the buyer's text into form fields and suggests up to 3 providers. It never posts anything. */
 import { HttpException, HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { blockedOrgIds } from '../../libs/account-status';
 import { InjectModel } from '@nestjs/mongoose';

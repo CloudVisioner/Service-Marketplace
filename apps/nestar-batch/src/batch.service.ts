@@ -1,3 +1,4 @@
+/** Scheduled jobs: expire old quotes, delete finished demo sandboxes, reset the demo data. */
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model } from 'mongoose';

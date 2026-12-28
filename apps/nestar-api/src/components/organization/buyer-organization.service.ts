@@ -1,3 +1,4 @@
+/** The buyer's company profile. */
 import { BadRequestException, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, ObjectId } from 'mongoose';
@@ -19,12 +20,7 @@ export class BuyerOrganizationService {
 	// BUYER-SPECIFIC ORGANIZATION APIS
 	// =========================================================================
 
-	/**
-	 * Creates or updates a BUYER organization.
-	 * - If the user already has a BUYER org, updates it.
-	 * - If not, creates a new BUYER org.
-	 * - Auto-sets orgType=BUYER and orgStatus=ACTIVE.
-	 */
+	/** Creates the buyer's company the first time and updates it after that. A new one is ACTIVE with type BUYER. */
 	public async createOrUpdateBuyerOrganization(
 		userId: ObjectId,
 		input: BuyerOrganizationInput,

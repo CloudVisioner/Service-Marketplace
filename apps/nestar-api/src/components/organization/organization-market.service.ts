@@ -1,3 +1,4 @@
+/** The public marketplace: provider search, provider page and ratings. */
 import { BadRequestException, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { blockedOrgIds } from '../../libs/account-status';
 import { InjectModel } from '@nestjs/mongoose';
@@ -324,6 +325,10 @@ export class OrganizationMarketService {
 		return { ...org, reviewsCount, totalRatingValue, orgAverageRating: Math.round((totalRatingValue / reviewsCount) * 10) / 10 };
 	}
 
+	/**
+	 * A buyer rates a company (1 to 5) only after a completed order with it, never their own company.
+	 * Sending the same stars again without a text removes the rating.
+	 */
 	public async rateOrganization(userId: ObjectId, orgId: string, rating: number, comment?: string): Promise<Organization> {
 		const userIdObj = shapeIntoMongoObjectId(userId);
 		const orgIdObj = shapeIntoMongoObjectId(orgId);

@@ -1,3 +1,4 @@
+/** GraphQL entry points for companies, the marketplace and ratings. */
 import { WithoutGuard } from '../auth/guards/without.guard';
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { UseGuards, BadRequestException } from '@nestjs/common';

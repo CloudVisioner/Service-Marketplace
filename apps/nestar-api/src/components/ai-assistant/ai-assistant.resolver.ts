@@ -1,3 +1,4 @@
+/** GraphQL entry point of the AI request assistant. */
 import { Args, Mutation, Resolver } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { AuthGuard } from '../auth/guards/auth.guard';

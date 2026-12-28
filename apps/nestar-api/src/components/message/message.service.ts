@@ -1,3 +1,4 @@
+/** Private chat about one quote, between the buyer company and the provider company. */
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -68,6 +69,10 @@ export class MessageService {
 		};
 	}
 
+	/**
+	 * Saves a message and tells both sides over the WebSocket. Only while the quote is pending or accepted,
+	 * at most 5 messages in 10 seconds per user.
+	 */
 	public async send(userId: any, quoteId: string, text: string): Promise<ChatLine> {
 		const { quote, job, me, otherUserId } = await this.room(userId, quoteId);
 		if (!OPEN_QUOTE.includes(quote.quoteStatus)) throw new BadRequestException(CHAT_CLOSED);

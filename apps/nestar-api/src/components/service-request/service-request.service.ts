@@ -1,3 +1,4 @@
+/** Buyer job requests: create, edit and change status. */
 import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, ObjectId } from 'mongoose';
@@ -24,6 +25,10 @@ export class ServiceRequestService {
 		@InjectModel('Quote') private quoteModel: Model<any>,
 	) {}
 
+	/**
+	 * A buyer posts a request (draft or published) for a company they own.
+	 * Two open requests of one company cannot have the same title.
+	 */
 	public async createServiceRequest(userId: ObjectId, input: ServiceRequestInput): Promise<ServiceRequest> {
 		try {
 			// Rule: Only BUYER users can create service requests
@@ -58,7 +63,7 @@ export class ServiceRequestService {
 				throw new BadRequestException('Only BUYER organizations can create service requests.');
 			}
 
-			// Check for duplicate service request: prevent same title for any user
+			// Check for duplicate service request: one company cannot have two open requests with the same title
 			// Escape special regex characters in the title
 			if (input.reqStatus === ServiceRequestStatus.OPEN) await this.assertNoOpenTitle(orgIdObj, input.reqTitle);
 
@@ -200,6 +205,10 @@ export class ServiceRequestService {
 		}
 	}
 
+	/**
+	 * Changes a request status. A buyer may only publish or cancel a draft, cancel an open request,
+	 * or close a completed one; an ACTIVE request is finished through its order. Admins may set any status.
+	 */
 	public async updateServiceRequestStatus(
 		requestId: ObjectId,
 		status: ServiceRequestStatus,
@@ -321,9 +330,7 @@ export class ServiceRequestService {
 		}
 	}
 
-	/**
-	 * Admin: Close service request
-	 */
+	/** Admin closes a request. */
 	public async closeServiceRequestForAdmin(requestId: string, adminId: ObjectId): Promise<ServiceRequest> {
 		const requestIdObj = shapeIntoMongoObjectId(requestId);
 		return await this.updateServiceRequestStatus(requestIdObj, ServiceRequestStatus.CLOSED, adminId, 'ADMIN');

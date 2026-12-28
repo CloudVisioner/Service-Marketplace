@@ -1,3 +1,4 @@
+/** Reading job requests: one request and the lists. See service-request-access.ts for who sees what. */
 import { containsText } from '../../libs/search';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';

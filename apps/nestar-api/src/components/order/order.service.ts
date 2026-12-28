@@ -1,3 +1,4 @@
+/** Orders: reading them and moving them through NEW, IN_PROGRESS, DELIVERED, COMPLETED or CANCELLED. */
 import { containsText } from '../../libs/search';
 import { markUnrated } from '../../libs/rating-access';
 import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';

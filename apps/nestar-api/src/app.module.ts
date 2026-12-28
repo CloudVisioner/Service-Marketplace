@@ -1,3 +1,4 @@
+/** Root module: GraphQL, database and feature modules. */
 import { errorCode } from './libs/error-codes';
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';

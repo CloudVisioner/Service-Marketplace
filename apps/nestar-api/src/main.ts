@@ -1,3 +1,4 @@
+/** Starts the API: validation, security settings, uploads and the WebSocket adapter. */
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { createValidationPipe } from './validation-pipe';

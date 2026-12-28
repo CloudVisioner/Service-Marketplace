@@ -1,3 +1,4 @@
+/** The buyer's answer to a quote: accept (creates the order) or reject. */
 import { MSG_COMPANY_UNAVAILABLE, isOrgBlocked } from '../../libs/account-status';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
@@ -150,6 +151,7 @@ export class QuoteDecisionService {
 		return result as any;
 	}
 
+	/** Tells both sides that a quote ran out of time. */
 	private async tellQuoteExpired(quote: any): Promise<void> {
 		const db = this.quoteModel.db;
 		const job: any = await db.collection('serviceRequests').findOne({ _id: quote.quoteServiceReqId });
@@ -174,6 +176,7 @@ export class QuoteDecisionService {
 		return { ...quote, jobBuyerOrgId: (job as any).reqBuyerOrgId };
 	}
 
+	/** The buyer turns down a PENDING quote; the provider is told. */
 	public async rejectQuote(quoteId: ObjectId, buyerId: ObjectId): Promise<Quote> {
 		const quoteIdObj = shapeIntoMongoObjectId(quoteId);
 		const viewer = await loadViewer(this.userModel, buyerId);

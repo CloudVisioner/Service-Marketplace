@@ -1,3 +1,4 @@
+/** Guard: the request must carry a valid login token. Puts the user on the request. */
 import { BadRequestException, CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
 import { AuthService } from '../auth.service';
 import { Message } from '../../../libs/enums/common.enum';
